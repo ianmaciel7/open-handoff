@@ -32,8 +32,8 @@ describe('a page laid out for paper', { skip: noChrome || (!isBuilt() && 'the fr
     stage = await printStage(browser);
   });
   after(async () => {
-    await stage?.close();
     await browser?.close();
+    await stage?.close();
   });
 
   /** The page as it is: its markup (but for the tab stop the page script gives the body), and where everything scrolled to. */

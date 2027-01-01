@@ -1228,7 +1228,8 @@ describe(TYPE, { skip: skip() }, () => {
     before(async () => {
       root = path.join(tmpDir('sheets-marks'), 'marks');
       fs.mkdirSync(root, { recursive: true });
-      await ctx.cli.json(['update', root, edits(1, [{ kind: 'writeCells', sheet: 'Sheet1', topLeft: 'A1', rows }, { kind: 'writeCells', sheet: 'Sheet1', topLeft: 'E2', rows: [['Merged note']] }, { kind: 'mergeCells', sheet: 'Sheet1', ranges: ['E2:F3'] }, { kind: 'setSheetSettings', sheet: 'Sheet1', settings: { lastFrozenRow: 1 } }])]);
+      // Use dark ink for the picture checks. Antialiased blue input text can match the selected header.
+      await ctx.cli.json(['update', root, edits(1, [{ kind: 'writeCells', sheet: 'Sheet1', topLeft: 'A1', rows }, { kind: 'writeCells', sheet: 'Sheet1', topLeft: 'E2', rows: [['Merged note']] }, { kind: 'formatCells', sheet: 'Sheet1', ranges: ['A1:F80'], format: { font: { color: { kind: 'rgb', hex: '#1e1e1e' } } } }, { kind: 'mergeCells', sheet: 'Sheet1', ranges: ['E2:F3'] }, { kind: 'setSheetSettings', sheet: 'Sheet1', settings: { lastFrozenRow: 1 } }])]);
       const opened = await ctx.cli.json(['open', root, '--json']);
       pageUrl = opened.url;
       const browser = await (ctx.browserPromise ??= launch());

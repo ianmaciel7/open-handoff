@@ -153,7 +153,7 @@ describe('The Share panel’s pages', { skip: skip() }, () => {
       return { x, y, width, middle: Math.abs(x + width / 2 - innerWidth / 2) <= 1, title: box(' h2').slice(3), close: box(' [aria-label=Close]') };
     })()`);
     const share = await look();
-    assert.deepEqual([share.middle, share.title, share.close.slice(2)], [true, [24], [24, 24]], JSON.stringify(share));
+    assert.deepEqual([share.middle, share.title, share.close.slice(2)], [true, [24], [28, 28]], JSON.stringify(share));
     await clickOn(step('export'));
     assert.ok(await has(`${PANEL} [data-export-row=Word]`));
     assert.deepEqual(await look(), share, 'the dialog moved from one page to the next');

@@ -602,7 +602,7 @@ describe('docs in Chrome: writing', { skip: chromeSkip() || (!built && 'docs is 
     await doc.keys('Enter');
     await doc.paste({ text: '| A | B |\n| --- | --- |\n| p | q | r |\n| `x|y` | 2 |\n| [t|u](https://z.co) | 3 |' });
     await doc.reads(['p:Start', 'cell:A', 'cell:B', 'cell:p', 'cell:q | r', 'cell:x|y', 'cell:2', 'cell:[t|u](https://z.co)', 'cell:3', 'p:']);
-    await doc.saves(/\| p \| q \\\\\| r \|\n\| `x\\\|y` \| 2 \|\n\| \[t\\\\\|u\]\(https:\/\/z\.co\) \| 3 \|/);
+    await doc.saves(/\| p \| q \\\| r \|\n\| `x\\\|y` \| 2 \|\n\| \[t\\\|u\]\(https:\/\/z\.co\) \| 3 \|/);
   });
 
   it('Backspace at the start of a list item and Delete at the end of one join it to the next, and leave no empty item', T, async () => {

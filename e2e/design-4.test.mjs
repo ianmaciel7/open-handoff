@@ -48,7 +48,7 @@ const startOf = (page, element) => page.evaluate(`(() => {
 async function menuAt(page, point) {
   await page.rightClick(...point);
   assert.ok(await until(() => page.evaluate(`!!${menu}?.matches('[data-open]')`), 4000), 'menu opened');
-  const names = await page.evaluate(`[...${menu}.querySelectorAll('[role=menuitem]')].map(item => item.textContent.trim().split(/[\\u2318\\u21e7\\u2325\\u232b]/)[0].trim())`);
+  const names = await page.evaluate(`[...${menu}.querySelectorAll('[role=menuitem]')].map(item => item.textContent.trim().split(/[\\u2318\\u21e7\\u2325\\u232b]|(?:Ctrl|Shift|Alt)\\+/)[0].trim())`);
   await page.press('Escape');
   assert.ok(await until(() => page.evaluate(`!${menu}`), 4000), 'menu closed');
   return names;
@@ -363,7 +363,7 @@ describe('design canvas interactions', { skip: skipFor('design') || chromeSkip()
       const active = inEditor(menu);
       await page.rightClick(...point);
       assert.ok(await page.waitFor(active));
-      const labels = await page.evaluate(`[...${active}.querySelectorAll('[role=menuitem]')].map(row => row.textContent.split(/[\\u2318\\u21e7\\u2325]/)[0].trim())`);
+      const labels = await page.evaluate(`[...${active}.querySelectorAll('[role=menuitem]')].map(row => row.textContent.split(/[\\u2318\\u21e7\\u2325]|(?:Ctrl|Shift|Alt)\\+/)[0].trim())`);
       await page.press('Escape');
       assert.ok(await page.waitFor('!' + active));
       return labels;

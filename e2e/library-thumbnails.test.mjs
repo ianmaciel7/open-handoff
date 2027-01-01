@@ -85,6 +85,7 @@ describe('the thumbnails of the library', { skip: skip() }, () => {
   };
   /** A JPEG of the part of the page that is the artifact, 720 wide, as a host saves one. */
   const pictureOf = async (page, type, name) => {
+    await page.cdp('Page.bringToFront');
     const { find } = captureRecipe(type);
     const rect = (await page.evaluate(areaScript(find))) ?? (await page.evaluate('({ x: 0, y: 0, width: innerWidth, height: innerHeight })'));
     const { data } = await page.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 82, clip: { ...rect, scale: Math.min(1, 720 / rect.width) } });

@@ -252,9 +252,15 @@ async function startRawChrome({ chrome, width, height, args }) {
     ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
     '--disable-sync', '--disable-component-update', '--mute-audio',
+    // Chrome for Testing and "unsupported flag" bars take 56 px off the page, so what a case presses is not where it was.
+    '--disable-infobars',
     // English, whatever the computer's language: the cases find controls by their English names. Before `args`, so a
     // case's own `--lang` / `--accept-lang` wins (the last of a switch counts).
-    '--lang=en-US', '--accept-lang=en-US', ...args, 'about:blank',
+    '--lang=en-US', '--accept-lang=en-US',
+    // A computer with a mouse. Headless Chrome on Linux answers `(hover: none)` and no pointer at all, so nothing that
+    // shows on hover would ever show. Before `args`, so a case that emulates touch wins.
+    ...(process.platform === 'linux' ? ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'] : []),
+    ...args, 'about:blank',
   ], { stdio: ['ignore', 'ignore', fd] });
   fs.closeSync(fd);
   // A test file that is signalled runs no `after` hook, so the browser goes when the process does (see target.mjs).

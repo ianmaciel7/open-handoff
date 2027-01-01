@@ -923,6 +923,7 @@ describe('whiteboard places brought into view: what the agent shows, and a comme
       assert.ok(await page.waitFor(`!!${item}`, 10000));
       const frame = await page.evaluate(`(r => [r.left, r.top])(${query('iframe')}.getBoundingClientRect())`);
       const toggle = query('[data-comments-button] button[aria-pressed]');
+      assert.ok(await page.waitFor(`${toggle}?.disabled === false`, 5000));
       await page.evaluate(toggle + '.click()');
       assert.ok(await page.waitFor(query('.wb-surface.wb-commenting'), 5000));
       const at = await inBoard(`(r => [r.x + r.width / 2, r.y + r.height / 2])(${item}.getBoundingClientRect())`);
@@ -932,6 +933,7 @@ describe('whiteboard places brought into view: what the agent shows, and a comme
       await page.type('About the right one');
       await page.press('Enter');
       assert.ok(await until(() => fs.existsSync(path.join(folder, 'comments.json')) && fs.readFileSync(path.join(folder, 'comments.json'), 'utf8').includes('About the right one')));
+      assert.ok(await page.waitFor(`${toggle}?.disabled === false && ${toggle}.getAttribute("aria-pressed") === "true"`, 5000));
       await page.evaluate(toggle + '.click()');
       assert.ok(await page.waitFor(`!!${query('.wb-surface')} && !${query('.wb-surface.wb-commenting')}`, 5000));
       await page.evaluate(`${query('button[aria-label="More comment options"]')}.click()`);
@@ -992,11 +994,13 @@ describe('whiteboard places brought into view: what the agent shows, and a comme
       const post = async text => {
         await page.press('Enter');
         assert.ok(await until(() => thread(text)), `"${text}" is saved`);
+        assert.ok(await page.waitFor(`${toggle}?.disabled === false`, 5000));
         await page.press('Escape');
       };
 
       await shows('plan', '');
       const toggle = query('[data-comments-button] button[aria-pressed]');
+      assert.ok(await page.waitFor(`${toggle}?.disabled === false`, 5000));
       await page.evaluate(toggle + '.click()');
       assert.ok(await page.waitFor(query('.wb-surface.wb-commenting'), 5000));
       await writeAt(300, 500, 'On the plan');

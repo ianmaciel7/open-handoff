@@ -4497,7 +4497,8 @@ describe(`whiteboard (part ${PART} of 2)`, { skip: skipFor('whiteboard') }, () =
         assert.ok(await p.waitFor(`window.__openHandoffWhiteboard.state().selection.length === 3`, 2000), 'the stickies are selected');
         // Pasted as plain text, the same clipboard is a text.
         for (const id of Object.keys(saved())) known.add(id);
-        await p.evaluate(`${surface}.focus(); 1`);
+        // Keep the shortcut, but let pasteFlavors supply the clipboard instead of also pasting the computer's.
+        await p.evaluate(`${surface}.focus(); window.addEventListener('keydown', e => e.preventDefault(), { once: true }); 1`);
         await p.press('v', { ...(process.platform === 'darwin' ? { meta: true } : { ctrl: true }), shift: true });
         await pasteFlavors(p, { text: 'Ideas\nRisks\nAsks', html });
         assert.ok(await until(() => added().length === 1, 4000), JSON.stringify(added().map(e => [e.type, e.text])));

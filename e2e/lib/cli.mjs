@@ -20,7 +20,7 @@ function childEnv(base, extra = {}) {
   delete env.NODE_OPTIONS;
   delete env.OPEN_HANDOFF_DESIGN_SYSTEMS;
   delete env.OPEN_HANDOFF_ASSETS;
-  for (const key of Object.keys(env)) if (/^OPEN_HANDOFF_/.test(key) && !(key in base) && !(key in extra) && !(key in quietEnv)) delete env[key];
+  for (const key of Object.keys(env)) if (/^OPEN_HANDOFF_/.test(key) && !(key in base) && !(key in extra) && !(key in quietEnv) && key !== 'OPEN_HANDOFF_DOWNLOADS') delete env[key];
   return env;
 }
 

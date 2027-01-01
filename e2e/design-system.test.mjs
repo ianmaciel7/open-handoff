@@ -4394,7 +4394,7 @@ describe('design-system comment marks', { skip: skipFor('design-system') || (bro
     assert.match(thread.location.target.label, /^type\.styles\.body 16px \/ 24px/);
     assert.ok(thread.messages[0].annotation.targets.some(t => t.id === 'type.styles.body sample'), JSON.stringify(thread.messages[0].annotation.targets));
     assert.equal(thread.messages[0].annotation.space.at.section, 'typography');
-    await closeCard();
+    await closeCard(thread.n);
   });
 
   let button;

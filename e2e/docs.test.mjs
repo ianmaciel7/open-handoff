@@ -8374,7 +8374,7 @@ describePart(3, `${TYPE} in Chrome: the cards over the page and the toolbar at i
       await clickInEditor(page, `[...document.querySelectorAll('.doc-text p')].find(p => p.textContent === 'First words here.')`);
       await clickInEditor(page, `document.querySelector('[data-testid="doc-foot-list"]')`);
       assert.ok(await until(async () => (await items()).length > 0, 5000), 'List did not open');
-      assert.deepEqual((await items()).map(item => item.replace(/[⌘⇧⌥].*$|Ctrl\+.*$/, '').trim()), ['Bulleted list', 'Numbered list', 'Checklist', 'Toggle list']);
+      assert.deepEqual((await items()).map(item => item.replace(/[⌘⇧⌥].*$|(Ctrl|Shift|Alt)\+.*$/, '').trim()), ['Bulleted list', 'Numbered list', 'Checklist', 'Toggle list']);
       await page.press('Escape');
       assert.ok(await until(async () => (await items()).length === 0, 5000), 'List did not close');
       await clickInEditor(page, `document.querySelector('[data-testid="doc-foot-insert"]')`);
@@ -8396,7 +8396,7 @@ describePart(3, `${TYPE} in Chrome: the cards over the page and the toolbar at i
       // replace, the shortcuts; + draws the text bigger and the menu stays open, and ⌘= zooms on.
       await clickInEditor(page, `document.querySelector('[data-testid="doc-zoom"]')`);
       assert.ok(await until(async () => (await items()).length > 0, 5000), 'the zoom menu did not open');
-      const zoomItems = (await items()).filter(Boolean).map(item => item.replace(/[⌘⇧⌥].*$|Ctrl\+.*$/, '').trim());
+      const zoomItems = (await items()).filter(Boolean).map(item => item.replace(/[⌘⇧⌥].*$|(Ctrl|Shift|Alt)\+.*$/, '').trim());
       assert.deepEqual(zoomItems, ['Fit to width', '100%', 'Zoom shortcuts enlarge everything', 'Make page wideChanges it for everyone', 'Undo', 'Redo', 'Find and replace', 'Keyboard shortcuts']);
       await clickInEditor(page, `document.querySelector('[data-testid="doc-zoom-in"]')`);
       assert.ok(await page.waitFor(`document.querySelector('[data-testid="doc-zoom-now"]')?.textContent === '125%'`, 5000), '+ did not zoom in');
@@ -9694,6 +9694,8 @@ describePart(3, `${TYPE} in Chrome: comment marks`, { skip: skip() || chromeSkip
     assert.equal(thread.messages[0].annotation.marks[0].kind, 'ellipse');
     assert.equal(thread.location.target.kind, 'paragraph');
     // A plain comment, on the list item: its place is named too, and it has no marks.
+    // The posted thread's card may open after the daemon has it: wait for it, so closeCard does not run too early.
+    await page.waitFor(doc(`!!document.querySelector('[data-comment-card][data-open]')`), 4000);
     await closeCard();
     await tap(`[...document.querySelectorAll('.doc-text li')].find(li => li.textContent.startsWith('Second stop'))`);
     await key('Home');

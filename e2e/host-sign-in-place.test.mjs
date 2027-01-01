@@ -96,6 +96,9 @@ async function landsAt(page, place, shown, how) {
 
 async function withOwnerKey(page, key = OWNER_KEY) {
   assert.ok(await page.waitFor(KEY_FIELD, 15000), `no sign-in page but ${await where(page)}`);
+  if (await page.evaluate(`!!${KEY_FIELD}.closest('details:not([open])')`)) {
+    await clickOn(page, `${KEY_FIELD}.closest('details').querySelector('summary')`, 'Use owner key');
+  }
   await page.evaluate(`${KEY_FIELD}.value = ${J(key)}; true`);
   await clickOn(page, "document.querySelector('form[action=\"/auth/owner-key\"] button[type=submit]')", 'Sign in');
 }

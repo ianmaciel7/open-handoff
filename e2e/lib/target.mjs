@@ -19,12 +19,18 @@
 // another test file's, and downloads land in a folder the test reads.
 //
 import { execFileSync } from 'node:child_process';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { alive } from './http.mjs';
 import './no-browser.mjs';
+
+// A type server's artifact is on <type>.type.localhost. Chrome and macOS answer any *.localhost with this computer;
+// Node on Linux asks the system's resolver, which does not, so a test's own fetch would find no such host.
+const lookup = dns.lookup;
+dns.lookup = (hostname, ...rest) => lookup(hostname.endsWith('.localhost') ? 'localhost' : hostname, ...rest);
 
 export const e2eRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const repoRoot = path.dirname(e2eRoot);

@@ -450,7 +450,7 @@ describe('a person\'s own type on the site in Chrome', { skip: skip() }, () => {
     assert.equal(await tab.evaluate('location.hash'), '#settings/types');
     assert.ok(await tab.waitFor("document.querySelector('[data-site-type=team-tally]')?.getAttribute('href') === '/t/team-tally'", 15000), 'Settings → Types lists team-tally');
     assert.ok(await tab.evaluate("!!document.querySelector('[data-site-type=team-poll]')"), 'its publisher sees a delisted one, marked');
-    assert.match(await tab.evaluate("document.querySelector('[data-site-type-row=team-poll]').textContent"), /Unpublished/);
+    assert.match(await tab.evaluate("document.querySelector('[data-site-type-row=team-poll]').textContent"), /Off/);
     await shots(tab, 'site-settings-types.png');
     await tab.close();
   });

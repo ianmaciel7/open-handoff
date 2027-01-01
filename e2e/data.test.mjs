@@ -719,6 +719,8 @@ describe(`${TYPE} in a browser`, { skip: skip() || browserSkip }, () => {
       for (let dy = 10; dy <= 130; dy += 10) await touch('touchMove', { x: start.x, y: start.y - dy });
       await touch('touchEnd');
       await see(`${handle}?.ariaValueNow === '455'`);
+      // The drag ended in a fling: a tap that comes while it lasts only stops it, and presses nothing.
+      await new Promise(resolve => setTimeout(resolve, 1000));
       await tap(sources);
       await see(`!${handle} && document.querySelectorAll('#traffic rect').length === 4`);
       await tap(`document.querySelectorAll('#traffic rect')[1]`);
@@ -3081,6 +3083,8 @@ dash.draw('no-filter', el => { const d = dash.data('signups_count'); el.textCont
       assert.ok(await owner.waitFor(`document.querySelector('[role="dialog"]')?.innerText.includes('filter values')`, 5000));
       await owner.press('Escape');
       assert.ok(await owner.waitFor(`!document.querySelector('[role="dialog"]')`, 5000));
+      // Focus went back to About sources, whose tip hangs over the top half of the row below.
+      await owner.evaluate('document.activeElement.blur()');
       await clickOn(owner, trigger);
       assert.ok(await owner.waitFor(`document.querySelector('[role="menu"]')?.innerText.includes('full results')`, 5000));
       const choice = label => `[...document.querySelectorAll('[role="menuitemradio"]')].find(item => item.textContent.startsWith('${label}'))`;

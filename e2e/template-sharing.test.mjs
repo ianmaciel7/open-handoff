@@ -165,7 +165,7 @@ describe('templates on the home page', { skip: browserOff || !findChrome() ? 'no
       assert.ok(prompt.startsWith('Make me an Open Handoff template: Turn a podcast transcript into a two-part digest.'), prompt);
       assert.match(prompt, /\/open-handoff new-template/);
       assert.match(prompt, /reference\/new-template\.md/);
-      assert.match(prompt, /https:\/\/open-handoff\.ai\/llms\/skills\/open-handoff\/reference\/new-template\.md/);
+      assert.match(prompt, /https:\/\/raw\.githubusercontent\.com\/ianmaciel7\/open-handoff\/main\/skills\/open-handoff\/reference\/new-template\.md/);
       assert.match(prompt, /types check <id> --for-share/);
       if (shots) await shots(page, 'make-template');
 

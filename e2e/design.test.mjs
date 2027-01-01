@@ -2816,7 +2816,7 @@ renderVals() { return { count: this.state.count, bump: () => this.setState({ cou
           return { x: rect.x + rect.width * 0.4, y: rect.y + rect.height * 0.5 };
         })()`);
         await page.rightClick(at.x, at.y);
-        await clickOn(page, `[...document.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim().startsWith('Paste⌘V'))`);
+        await clickOn(page, `[...document.querySelectorAll('[role="menuitem"]')].find(item => /^Paste(⌘V|Ctrl\\+V)/.test(item.textContent.trim()))`);
         assert.ok(await until(() => /<img src="\/_blob\//.test(fs.readFileSync(path.join(root, BOARD), 'utf8')), 10000));
         assert.equal(Object.keys(canvasOf(root).notes).length, 0);
         assert.deepEqual(page.problems, []);
@@ -7652,16 +7652,18 @@ class Component extends DCLogic { ${logic} }
         await page.evaluate(`(() => { ${board}.contentWindow.Kit = { Chip: () => 'Chip' }; })()`);
         fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('height: 40px', 'height: 44px'));
         assert.ok(await page.waitFor(`${chip} !== null && ${board}.contentDocument.body.textContent.includes('Chip')`, 10000), 'the component draws');
-        await page.click(...await page.evaluate(chip));
+        await page.click(...await atRest(page, () => page.evaluate(chip)));
         assert.ok(await page.waitFor(buttonNamed('Properties'), 5000), 'the component is selected');
         await clickOn(page, buttonNamed('Properties'));
         assert.ok(await page.waitFor(`${alignButton('Align left')}?.disabled === true && ${alignButton('Align horizontal centers')}?.disabled === true && ${alignButton('Align top')}?.disabled === true`, 5000), 'in the flow every action is off');
         await page.hover(...Object.values(await middleOf(page, alignButton('Align left'))));
         assert.ok(await page.waitFor(tip('Align left — Set Position to Absolute first. A component ignores margins and aligns only by Offsets.'), 5000), 'its tip says to position it first');
+        await page.hover(10, 10);
 
         fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('style="width: 200px; height: 44px"', 'style="position: absolute; left: 40px; top: 40px; width: 200px; height: 44px"'));
         assert.ok(await page.waitFor(`${alignButton('Align left')}?.disabled === false && ${alignButton('Align right')}?.disabled === false && ${alignButton('Align bottom')}?.disabled === false`, 10000), 'positioned, it aligns by its offsets');
         assert.equal(await page.evaluate(`${alignButton('Align horizontal centers')}.disabled && ${alignButton('Align vertical centers')}.disabled`), true, 'but it can’t be centered');
+        assert.ok(await page.waitFor(`${board}.contentDocument.querySelector('[data-dc-boundary="x-import"]')?.style.position === "absolute"`));
         await page.hover(...Object.values(await middleOf(page, alignButton('Align horizontal centers'))));
         assert.ok(await page.waitFor(tip('Align horizontal centers — A component ignores margins, so it can’t be centered.'), 5000), 'its tip says why');
         await clickOn(page, alignButton('Align right'));
@@ -10870,7 +10872,7 @@ renderVals() {`)
       const visibleStrip = `document.querySelector('[data-selection-bar] [aria-label="Comment"]')?.checkVisibility({ visibilityProperty: true })`;
       const compact = async name => {
         assert.ok(await page.waitFor(visibleStrip), name);
-        assert.deepEqual(await selectionActions(page), ['Lock', 'Comment'], name);
+        assert.deepEqual(await selectionActions(page), name === 'artboard' ? ['Lock', 'Request variations…', 'Comment'] : ['Lock', 'Comment'], name);
         await shots(page, `selection-${name}.png`);
       };
       try {

@@ -1286,6 +1286,9 @@ describe('slides text and formatting', { skip: skipFor('slides') || browserOff |
     assert.deepEqual(lines(), ['**Plan**', 'Ship **early**', '- One', '  - Inner']);
     await command(page, 'z');
     await saved(source => !source.includes('<aside>'));
+    // The paste is the one dispatched below: outside a Mac, Chrome would also act on Ctrl+Shift+V itself and paste
+    // the (empty) system clipboard first.
+    await page.evaluate(`addEventListener('keydown', e => { if (e.code === 'KeyV') e.preventDefault(); }, { once: true })`);
     await command(page, 'v', { shift: true });
     await paste(page, page1);
     await saved(() => lines().length === 4);

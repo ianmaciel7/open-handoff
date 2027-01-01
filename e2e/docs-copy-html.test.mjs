@@ -250,6 +250,14 @@ describe('Copy HTML of a doc', { skip: skip() }, () => {
     ctx.snapshot = at(SNAPSHOT);
     ctx.launch = () => launch({ args: ['--ignore-certificate-errors', '--host-resolver-rules=MAP *.test 127.0.0.1'] });
     ctx.browser = await ctx.launch();
+    const state = path.join(ctx.root, 'type-state');
+    ctx.type = cli(typePath('docs'), { OPEN_HANDOFF_TYPE_SERVER_HOME: state, HOME: path.join(ctx.root, 'user-home'), OPEN_HANDOFF_USER: 'E2E' });
+    fs.mkdirSync(path.join(ctx.root, 'user-home'), { recursive: true });
+    // A copy: the snapshot's page reads it too, whatever happens to the shared one.
+    const local = path.join(ctx.root, 'local', 'pictures');
+    fs.cpSync(ctx.doc, local, { recursive: true });
+    const { url } = await ctx.type.json(['open', local, '--json']);
+    ctx.live = new URL(url);
   }, { timeout: 120000 });
 
   after(async () => {
@@ -264,15 +272,7 @@ describe('Copy HTML of a doc', { skip: skip() }, () => {
   });
 
   it('is not offered for a doc on this computer', T, async () => {
-    const state = path.join(ctx.root, 'type-state');
-    ctx.type = cli(typePath('docs'), { OPEN_HANDOFF_TYPE_SERVER_HOME: state, HOME: path.join(ctx.root, 'user-home'), OPEN_HANDOFF_USER: 'E2E' });
-    fs.mkdirSync(path.join(ctx.root, 'user-home'), { recursive: true });
-    // A copy: the snapshot's page reads it too, whatever happens to the shared one.
-    const local = path.join(ctx.root, 'local', 'pictures');
-    fs.cpSync(ctx.doc, local, { recursive: true });
-    const { url } = await ctx.type.json(['open', local, '--json']);
-    ctx.live = new URL(url);
-    const page = await ctx.browser.load(url, { ready: DRAWN, ignore: IGNORE });
+    const page = await ctx.browser.load(ctx.live.href, { ready: DRAWN, ignore: IGNORE });
     const rows = await openExport(page);
     assert.ok(rows.some(label => label.startsWith('PDF')), rows.join(', '));
     assert.ok(!rows.includes('Copy HTML'), `offered on this computer: ${rows.join(', ')}`);

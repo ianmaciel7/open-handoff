@@ -233,7 +233,7 @@ describe('library folders on a site', { skip: skip() }, () => {
       assert.ok(await page.waitFor(`!!${q(card(ids.alpha))}`, 10000), "Ann's artifacts are listed");
       await clickOn(page, NEW);
       assert.ok(await page.waitFor(`!!${q('.oa-menu [data-testid=new-folder]')}`, 5000), 'the New menu has New folder');
-      assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.oa-menu [role=menuitem]')].map(b => b.dataset.testid ?? 'other')"), ['new-folder'], 'a site makes no artifact here: New folder only');
+      assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.oa-menu [role=menuitem]')].map(b => b.dataset.type ?? b.dataset.testid)"), ['docs', 'slides', 'sheets', 'design', 'design-system', 'data', 'whiteboard', 'motion', 'page', 'new-folder'], 'New offers the site types and New folder');
       await clickOn(page, '.oa-menu [data-testid=new-folder]');
       assert.ok(await page.waitFor(`!!${q(NAME_DIALOG)} && document.activeElement === ${q(`${NAME_DIALOG} input`)}`, 5000));
       await selectAll(page);

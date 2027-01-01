@@ -19,7 +19,7 @@ const button = name => named('button', name);
 const menuItem = label => `[...document.querySelectorAll('[role^="menuitem"]')].find(el => el.textContent.trim().startsWith(${JSON.stringify(label)}))`;
 const menuRows = `[...([...document.querySelectorAll('[role="menu"]')].at(-1)?.querySelectorAll('[role^="menuitem"], [role="separator"]') ?? [])].map(el => el.getAttribute('role') === 'separator' ? '-' : el.textContent.trim())`;
 /** What a row of a menu says without its keys. */
-const plain = text => text.replace(/[⌘⇧⌥⌃⌫⌦].*|(Ctrl|Shift|Alt)\+.*|(?<=\w)(Delete|Backspace)$/, '').trim();
+const plain = text => text.replace(/[⌘⇧⌥⌃⌫⌦].*|(Ctrl|Shift|Alt)\+.*|(?<=\w)(Delete|Backspace)+$/, '').trim();
 const menuGone = `window === top && !document.querySelector('[role="menu"]')`;
 const thumb = id => `document.querySelector('[data-open-handoff-thumbs] [data-slide-id="${id}"]')`;
 const thumbPicture = id => `${thumb(id)}.querySelector('[data-thumb-box]')`;

@@ -287,9 +287,12 @@ describe('a live card and its board', { skip: skipFor('slides') || skipFor('whit
     assert.deepEqual(await shown('#people'), whole, 'a tab leads there: the page shows as it is');
     assert.deepEqual(await shown(''), whole, 'no such page: the artifact opens at its start');
 
-    const heights = await read(page, inPage('Parts', `Object.fromEntries(['costs', 'setup'].map(id => [id, document.getElementById(id).offsetHeight]))`));
-    assert.ok(heights.costs >= 260 && heights.costs < 330, `as tall as the part: ${heights.costs}`);
-    assert.ok(heights.setup > 60 && heights.setup < 220, `as tall as the part: ${heights.setup}`);
+    // Offscreen frames can still have the placeholder height until Chrome paints them.
+    for (const [id, min, max] of [['costs', 260, 330], ['setup', 61, 220]]) {
+      const slot = `document.getElementById('${id}')`;
+      await page.evaluateAll(inPage('Parts', `void ${slot}.scrollIntoView()`));
+      await hit(page, inPage('Parts', `${slot}.offsetHeight >= ${min} && ${slot}.offsetHeight < ${max}`), `as tall as the part: ${id}`);
+    }
     const wide = await read(page, inPage('Guide', `location.hash === '#costs' ? document.getElementById('costs').offsetWidth / innerWidth : undefined`));
     assert.ok(wide > 0.95, `out of its column: ${wide}`);
 
@@ -383,6 +386,7 @@ describe('a live card and its board', { skip: skipFor('slides') || skipFor('whit
     assert.ok(await until(async () => await read(page, inPage('Many', `views.s15.status === 'live'`)), 15000), 'the last did not run once it was near');
 
     // One the person used stays a moment after it is taken away, and gives the keyboard back.
+    await hit(page, inPage('Small', '!!document.getElementById("in") && innerHeight === 300'), 'the embedded input did not load');
     const target = await pointIn(page, inPage('Many', `document.getElementById('s15')`), 0, 0);
     await page.click(target[0] + 20, target[1] + 10);
     await hit(page, inPage('Small', 'document.hasFocus()'), 'the press did not go into the embed');
