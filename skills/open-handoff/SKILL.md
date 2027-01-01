@@ -181,9 +181,9 @@ that alone is no reason to refuse an artifact they asked for.
 4. **Fill it.** The result carries the artifact's `url`, its `root` folder, its `view_url` and the type's
    `instructions`. Follow them exactly: they say which files to write into `root` (with your own file tools, or, when
    you have none, with `Artifact {action: "publish", url, files}`) and how to check them
-   (`Artifact {action: "call", url, name: "check"}`); fix what the check reports. When you can look at images,
-   `Artifact {action: "call", url, name: "snapshot"}` returns a screenshot's path. For a Design PNG use
-   `args: {board: "Main.dc.html"}` alone with an owner or editor page open. Never run the type's own
+   (`Artifact {action: "call", url, name: "check"}`); fix reported issues.
+   `Artifact {action: "call", url, name: "snapshot"}` returns a PNG path. Design needs
+   `args: {board: "Main.dc.html"}` and an open owner/editor page. Locally add `inspect: ".card"` for measurements in `element`. Never run the type's
    `scripts/cli.mjs open | serve | share | wait`: the daemon serves the page. For pictures, speech, transcripts,
    music, sound effects and video the instructions start with what makes each now and how to call it (`media` with
    `kind` needs `modify`, even for transcription; a video answers as a task). A file you made with a tool of your own

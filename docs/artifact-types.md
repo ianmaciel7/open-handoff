@@ -30,6 +30,8 @@ A `page` that declares no export formats of its own can still be saved as a PDF,
 
 To start from a PowerPoint file or a PDF, drop it into an empty [Slides deck](types/slides.md). PowerPoint layouts can be reused. Each PDF page becomes an image. Choose **Import the rest** with the same file to finish a partially saved import. Editable PowerPoint can retain timed builds, and offline HTML plays styled transitions.
 
+With an owner or editor page open, local Design `snapshot` accepts `{board: "Main.dc.html", inspect: ".card"}` to return element measurements in `element` alongside the PNG.
+
 Design’s `check` warns about low text contrast, small controls and colors outside installed design systems when inline styles make them clear.
 
 On a Design page with many artboards, click a preview to load that artboard first. To save a single element, select it in Layers and use **Properties → Export**. Choose PNG to keep transparency. To preview a saved artboard offline, download HTML by its title, unpack the ZIP and open the `.dc.html` file.

@@ -161,7 +161,7 @@ On a Gemini model (in [Antigravity](../../plugins/antigravity/README.md) or anot
 
 ## How to use (for agents)
 
-For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/` alone. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block.
+For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/`. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block. Locally, add `inspect: ".card"` to `args` to measure the first visible CSS match and its descendants inside that board. Alongside the PNG, `element` lists boxes, colors, fonts, spacing and CSS tokens, one line per element. A selector can have up to 500 characters. If nothing matches, `element` says `Nothing visible matches.`
 
 - **Type ID**: `design` (`type_url: "open-handoff://type/design"`)
 - **Storage model**: Project files under `<root>/project/`:

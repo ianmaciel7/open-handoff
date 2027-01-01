@@ -12798,3 +12798,33 @@ if (PART.index === 1) describe('design canvas embedded', { skip: skipFor('design
     });
   });
 });
+
+if (PART.index === 1) it('Design snapshot measures inside the requested board', { ...T, skip: skipFor('design') || chromeSkip() }, async () => {
+  const root = tmpDir('design-inspect');
+  phoneCanvas(root);
+  const server = createTypeServer({ assetsDir: path.join(typePath('design'), 'scripts'), idleMs: 0, secret: 'test-owner' });
+  const browser = await launch();
+  try {
+    await server.listen();
+    const { url } = await server.open({ root, type: 'design' });
+    await browser.load(new URL('index.html', url).href, { ready: `!!document.querySelector('[data-board-title="Phone.dc.html"]')` });
+    const snapshot = async inspect => {
+      const response = await fetch(new URL('/__open-handoff/actions/snapshot', url), {
+        method: 'POST', headers: { authorization: 'Bearer test-owner', 'content-type': 'application/json' },
+        body: JSON.stringify({ root, args: { board: 'Phone.dc.html', inspect } }),
+      });
+      const shot = await response.json();
+      assert.equal(response.status, 200, JSON.stringify(shot));
+      return shot;
+    };
+    const shot = await snapshot('div:has(> h1)');
+    assert.match(shot.element, /880x560.*padding 64px/);
+    assert.match(shot.element, /56px rgb\(102, 102, 102\).*Checkout.*font .*Georgia/);
+    assert.doesNotMatch(shot.element, /Smoke canvas/);
+    assert.equal(fs.statSync(shot.image).size, shot.bytes);
+    assert.equal((await snapshot('#missing')).element, 'Nothing visible matches.');
+  } finally {
+    await browser.close();
+    await server.stop();
+  }
+});

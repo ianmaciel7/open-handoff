@@ -650,6 +650,11 @@ describe('type server', () => {
     });
     const board = 'Main.dc.html';
     assert.equal((await call({ board, at: 1 })).status, 400);
+    assert.equal((await call({ inspect: '.card' })).status, 400);
+    for (const inspect of [' ', 42, 'x'.repeat(501)]) {
+      assert.equal((await call({ board, inspect })).status, 400);
+    }
+    assert.equal((await call({ board, inspect: '.card', width: 400 })).status, 400);
     assert.equal((await call({ board: '../Main.dc.html' })).status, 400);
     const stream = await fetch(new URL('_api/events?client=camera', page));
     const reader = stream.body!.getReader();

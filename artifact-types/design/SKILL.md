@@ -100,7 +100,7 @@ Work in ONE folder, `<root>` (make it first), each file at its canvas path under
    artboard. Show the page now so the person can watch the rest arrive. Follow the create result above or,
    standalone, `reference/cli.md` (Opening it).
 6. Follow `order`. Write ONE artboard per message (a file only it uses may go along). After the last file run `open-handoff check <root>`. Review contrast, target size and token warnings. Fix errors and screens that only import Main.
-7. **Review each new canvas.** With an owner or editor page open, use `snapshot` with only `args: {board: "Main.dc.html"}` for a PNG. Follow the session's visual checks if available. Otherwise use
+7. **Review each new canvas.** With an owner or editor page open, use `snapshot` with `args: {board: "Main.dc.html"}` for a PNG. Locally add `inspect: ".card"` for measurements in `element`. Follow the session's visual checks if available. Otherwise use
    `reference/checking.md`. Report the folder, link, result, assumptions, checks run and fixes.
 
 ## One artboard: the skeleton

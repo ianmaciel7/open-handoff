@@ -18,6 +18,7 @@ import { join, win32 } from 'node:path';
 import { OpenHandoffError } from '@openhandoff/protocol';
 import { stopChild } from './child.ts';
 import { activePortEndpoint, closeBrowserAt, isMacBootstrapAbort, removeProfile, spawnChromeAsMacUser, waitForDevTools } from './chrome.ts';
+export { visible } from './snapshot-look.ts';
 import { screenScript, watchInnerPage, type DevTools, type InnerLook, type InnerPage } from './snapshot-look.ts';
 
 /** Chromium browsers on Windows, each as its folder under a Program Files root (or under LOCALAPPDATA) and its program. */

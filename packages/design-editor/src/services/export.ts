@@ -20,6 +20,7 @@
  * it lists come from `lib/export-formats.ts`.
  */
 
+import { elementOutline } from '../../../server-sdk/src/frame/client/element-outline.ts';
 import { exportVisibility, type DrawingGate } from '../lib/export-visibility.ts';
 import { finishAnimations } from '../lib/reduced-motion.ts';
 import { uiFormat, uiText } from '../i18n/locale.ts';
@@ -440,12 +441,19 @@ export function exportElement(format: ElementFormat, scale: number): Promise<Exp
 }
 
 /** Render the requested board without starting a download or changing the selection. */
-export async function boardSnapshot(board: string): Promise<Blob> {
+export async function boardSnapshot(board: string, inspect?: string): Promise<Blob> {
   const path = board.replace(/^project\//, '');
   const boards = useDocument.getState().canvas.boards;
   if (!Object.hasOwn(boards, path)) throw new Error('Unknown artboard');
   const { w, h } = entryOf(path);
-  return withBoard(path, { width: w, height: h }, (doc, width, height) => pageImage(doc, width, height, { scale: 1 }));
+  return withBoard(path, { width: w, height: h }, async (doc, width, height) => {
+    const element = inspect && elementOutline(doc).inspect(inspect);
+    const png = await pageImage(doc, width, height, { scale: 1 });
+    if (!element) return png;
+    // Inspection replies prefix the PNG with a big-endian uint16 length and UTF-8 outline.
+    const text = new TextEncoder().encode(element);
+    return new Blob([new Uint8Array([text.length >> 8, text.length]), text, png]);
+  });
 }
 
 /** The artboard as a PNG at its own size (`scale` 1 or 2), or at `width` wide and full length. */

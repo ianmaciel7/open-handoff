@@ -40,7 +40,16 @@ it('only the chosen owner or editor connection can reply once', async () => {
   assert.throws(() => accept(Buffer.from('fake PNG')));
   accept();
   assert.throws(() => accept());
-  assert.deepEqual(await answer, png);
+  assert.deepEqual(await answer, { png });
+
+  const measured = shots.request(room, 'A.dc.html', '.card');
+  const reply = (body: Buffer) => shots.accept(room, editor.viewer, 'a', asked[1]!, body);
+  assert.throws(() => reply(png));
+  const text = Buffer.from('Café\u202e');
+  const prefix = Buffer.from([0, text.length]);
+  assert.throws(() => reply(Buffer.concat([prefix, text, png.subarray(0, 20)])));
+  reply(Buffer.concat([prefix, text, png]));
+  assert.deepEqual(await measured, { png, element: 'Café\\u202e' });
 });
 
 it('refuses a huge picture, an unknown ticket, and a fifth pending request of one artifact', async () => {

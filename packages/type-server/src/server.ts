@@ -241,7 +241,8 @@ export const SERVER_ACTIONS = [
         width: { type: 'integer', description: 'Viewport width in pixels, 320 to 3840 (default 1440).' },
         height: { type: 'integer', description: 'Viewport height in pixels, 240 to 2160 (default 900).' },
         at: { type: 'integer', description: 'A version number, as Artifact {action: "history"} lists them: the page as that version left it.' },
-        board: { type: 'string', description: 'Design only, alone. Artboard path under project/ (Main.dc.html). Requires an open owner or editor page.' },
+        board: { type: 'string', description: 'Design only. Combine only with inspect locally. Artboard path under project/ (Main.dc.html). Requires an open owner or editor page.' },
+        inspect: { type: 'string', maxLength: 500, description: 'Local Design only, with board. CSS selector for the first visible match and its descendants. Returns measurements in element.' },
         slide: { type: ['integer', 'string'], description: "A deck only: one slide alone, by its place in the deck from 1 or its id. Without it a deck's picture is the editor on its first slide." },
       },
       additionalProperties: false,
@@ -3096,17 +3097,21 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       }
     }
     if (name === 'snapshot') {
+      const inspect = args.inspect;
+      if (inspect !== undefined && (hosting || args.board === undefined || typeof inspect !== 'string' || !inspect.trim() || inspect.length > 500)) {
+        throw new HttpError(400, 'invalid_argument', 'Local Design snapshot: use inspect with board and a CSS selector of up to 500 characters.');
+      }
       if (args.board !== undefined) {
         const board = args.board;
         if (type !== 'design' || typeof board !== 'string' || !board.trim() || board.length > 512 ||
-            board.includes('\\') || board.split('/').some(part => !part || part === '.' || part === '..') || Object.keys(args).length !== 1) {
-          throw new HttpError(400, 'invalid_argument', 'Use board alone with a Design artboard path under project/, such as Main.dc.html.');
+            board.includes('\\') || board.split('/').some(part => !part || part === '.' || part === '..') || Object.keys(args).some(key => key !== 'board' && key !== 'inspect')) {
+          throw new HttpError(400, 'invalid_argument', 'Use board (optionally with inspect locally) with a Design artboard path under project/, such as Main.dc.html.');
         }
         const open = opened?.root === root ? opened : [...byId.values()].find(a => a.root === root);
         if (open) requireAuthorized(open);
-        const png = await boardSnapshots.request(open, board);
+        const { png, element } = await boardSnapshots.request(open, board, inspect);
         const image = hosting ? 'data:image/png;base64,' + png.toString('base64') : await saveSnapshot(root, png);
-        return sendJson(res, 200, { board, image, width: png.readUInt32BE(16), height: png.readUInt32BE(20), bytes: png.length });
+        return sendJson(res, 200, { board, image, element, width: png.readUInt32BE(16), height: png.readUInt32BE(20), bytes: png.length });
       }
       if (hosting) throw unsupported('snapshot');
       return sendJson(res, 200, await snapshot(root, type, opened, args));
