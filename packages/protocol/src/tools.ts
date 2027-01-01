@@ -69,7 +69,7 @@ export interface ToolAnnotations {
 }
 
 /** `Artifact` actions. */
-export const ARTIFACT_ACTIONS = ['quickstart', 'list', 'publish', 'move', 'read', 'history', 'restore', 'open', 'call', 'adopt', 'import', 'delete', 'share', 'sync'] as const;
+export const ARTIFACT_ACTIONS = ['quickstart', 'list', 'publish', 'move', 'read', 'branch_create', 'branch_diff', 'branch_merge', 'history', 'restore', 'open', 'call', 'adopt', 'import', 'delete', 'share', 'sync'] as const;
 
 /**
  * The action that says what the others take, and answers the topics of `helpTopic` (`skill.ts`). Only looks: no
@@ -222,6 +222,7 @@ export interface ArtifactArgs {
   /** quickstart: list existing artifacts the recommended type can use (default true). */
   related?: boolean;
   name?: string;
+  revision?: string;
   args?: Record<string, unknown>;
   /** open: the Shell panel to show the person, `share` (its Share panel) or `export` (its Export page). */
   panel?: ArtifactPanel;
@@ -480,7 +481,7 @@ const ARTIFACT_SCHEMA: ToolInputSchema = {
     action: {
       type: 'string',
       enum: [...ARTIFACT_ACTIONS, HELP_ACTION],
-      description: 'What to do: quickstart, list, publish, move, read, history, restore, open, call, adopt, import, delete, share, sync or help. Omitted: publish.',
+      description: 'What to do: quickstart, list, publish, move, read, branch_create, branch_diff, branch_merge, history, restore, open, call, adopt, import, delete, share, sync or help. Omitted: publish.',
     },
     intent: {
       type: 'string',
@@ -568,7 +569,8 @@ const ARTIFACT_SCHEMA: ToolInputSchema = {
     lines: { type: 'string', description: 'read with path: only these lines of the file, as "12-40" (from 1); the result has total_lines and next_line.' },
     at: { type: 'integer', description: 'read: the files (path, paths, or without either the file list) as this version left them: its n from history. restore: the version to bring back.' },
     all: { type: 'boolean', description: 'history: every kept version, not only the newest 30.' },
-    name: { type: 'string', description: "call: the action's name (check, upload, ...; read with url lists them; media is every local type's{{#docs}}, send a doc's{{/}}). help: an action of this tool, or a topic." },
+    revision: { type: 'string', description: 'branch_merge: revision returned by branch_diff.' },
+    name: { type: 'string', description: "branch_create: copy title. call: the action's name (check, upload, ...; read with url lists them; media is every local type's{{#docs}}, send a doc's{{/}}). help: an action of this tool, or a topic." },
     args: {
       type: 'object',
       additionalProperties: true,
@@ -688,6 +690,9 @@ const DESCRIPTIONS: Record<ToolName, string> = {
     "- publish {type_url, title, folder?, open?}: create an artifact; the result carries its root folder and the type's instructions. publish {url, files, if_match?, check?}: write files when you have no file tools of your own; a value {edits: [{old, new}]} changes passages of a file without sending it whole (needs its if_match).{{#page}} A page artifact also takes capabilities (on create or write): the runtime capabilities its page may use.{{/}}",
     '- move {url, library_folder, from?}: file an artifact in a library folder (fld_..., from list scope "folders"), or at the top level ("top"). Only when the person asks.',
     "- read {url, path? | paths?, limit?, cursor?, lines?}: the artifact's record, files and actions, or some of its files with their sha256 (file listings page with limit and cursor). With path, lines 12-40: part of one file. With at: the files as that version left them. read {type_url}: a type's instructions, before creating; with path (reference/<file>), one of the reference files those instructions name.",
+    '- branch_create {url, name}: local Design only; copy it into a branch to try changes on.',
+    '- branch_diff {url}: on a branch, what merging back would change, with conflicts and a revision.',
+    '- branch_merge {url, revision}: on a branch, bring it back, with the revision branch_diff returned.',
     '- history {url, all?}: its versions, newest first, as the page\'s History panel numbers them: who changed which files when, notes, restores. open marks a newest version its author may still add to.{{#docs|sheets}} {{or docs:A doc|sheets: a Sheet}} keeps its versions its own way.{{/}}',
     '- restore {url, at, paths?}: bring version at back, all its files or only paths, as a new version. Later versions are kept.',
     '- open {url, panel?}: show it to the person in the computer\'s browser (or the app, when it shows pages), once its content is written. When your app has a built-in browser, open view_url there instead. panel "share" or "export" opens its Share panel or Export page for them.',
@@ -730,7 +735,7 @@ export const TOOL_ANNOTATIONS: Record<ToolName, ToolAnnotations> = {
  * their `effect` instead, wherever they are listed.
  */
 export const TOOL_ACTION_KINDS: Record<ToolName, Record<string, ActionKind>> = {
-  Artifact: { quickstart: 'read', list: 'read', read: 'read', history: 'read', restore: 'write', publish: 'write', move: 'write', call: 'write', import: 'write', open: 'ui', delete: 'remove', adopt: 'remove', share: 'person', sync: 'write' },
+  Artifact: { quickstart: 'read', list: 'read', read: 'read', branch_create: 'write', branch_diff: 'read', branch_merge: 'write', history: 'read', restore: 'write', publish: 'write', move: 'write', call: 'write', import: 'write', open: 'ui', delete: 'remove', adopt: 'remove', share: 'person', sync: 'write' },
   // `delete` removes one document inside the artifact (an element of a board): an edit, not removing the artifact.
   ArtifactData: { get: 'read', list: 'read', query: 'read', set: 'write', update: 'write', str_replace: 'write', batch: 'write', delete: 'write' },
   ArtifactComments: { read: 'read', wait: 'read', reply: 'write', resolve: 'write', reopen: 'write' },

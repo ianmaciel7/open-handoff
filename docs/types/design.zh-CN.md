@@ -185,3 +185,17 @@ open-handoff import https://claude.ai/artifact/<id> --folder ./landing   # 放�
 6. **生成媒体。** 说明开头写着现在能生成什么。只在设计需要时生成图片，先出 `draft`；用户自己的照片和 Logo 留图片占位。每次调用花的都是用户的账户。
 
 完整 `.dc.html` 语法、布局、着色器与打印参考见 [artifact-types/design/SKILL.md](../../artifact-types/design/SKILL.md) 及 `artifact-types/design/reference/`。
+
+## 本地设计分支
+
+本地 MCP 工具 `Artifact` 和命令 `open-handoff artifact` 接受相同的 JSON。请用返回的地址和修订标识替换占位符。
+
+```json
+{"action":"branch_create","url":"<original>","name":"Option B"}
+{"action":"branch_diff","url":"<copy>"}
+{"action":"branch_merge","url":"<copy>","revision":"<revision>"}
+```
+
+照常在编辑器里修改副本。创建分支需要原件的读取权限和创建权限。比较需要读取两份设计。先检查 `changes` 和 `conflicts`，有原件编辑权限才能合并。任一项目变化后都要重新比较。若合并受阻，请先解决共享文件冲突或解锁相关画板。
+
+每个画板包含 HTML 和画布中的条目。只改一边时保留该修改。两边改法不同时，在原画板旁添加副本。分支上的删除不会带回原设计。原设计上删除的画板保持删除，除非分支改过它。两份设计各自保留历史。仅支持本地设计，分支不能再创建分支。只复制 `project/`（最多 500 个文件，单个 16 MiB，总计 64 MiB），不复制外部的评论和上传资源。

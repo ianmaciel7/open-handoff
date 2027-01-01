@@ -7,7 +7,7 @@
 
 import { EARLIEST, HIGHEST, ONE, alike, conflictsOf, joinValue, mapOf, type Shape } from './fields.ts';
 import { copyMark, pageTitle, titleInHtml } from './html.ts';
-import { compareText, decode, isObject, own, ownObject, ownText, parseObject, same, withKeys, type JsonObject } from './json.ts';
+import { compareText, decode, isObject, own, ownObject, ownText, parseObject, same, sameBytes, withKeys, type JsonObject } from './json.ts';
 import { presentIn, putBack } from './order.ts';
 import { askedAbout, decideItem, everyWay, SIDES, writeIndented, type Plan, type Side } from './plan.ts';
 import { withRecords } from './records.ts';
@@ -231,4 +231,90 @@ export function joinDesign(plan: Plan): void {
     plan.put(boardPath(copy), plan.site.get(boardPath(key)));
   }
   plan.putDocument(CANVAS_PATH, joined, canvases, shape, writeIndented);
+}
+
+/** Local branches choose whole artboards. Never combine one side's HTML with the other's layout. */
+export function designBranchPlan(base: Map<string, Buffer>, original: Map<string, Buffer>, branch: Map<string, Buffer>) {
+  function canvas(files: Map<string, Buffer>) {
+    const value = parseObject(files.get(CANVAS_PATH));
+    if (!value || (value.boards !== undefined && !isObject(value.boards))) throw new Error('Invalid Design canvas.json');
+    return value;
+  }
+  const before = canvas(base), here = canvas(original), theirs = canvas(branch);
+  const boards = { ...ownObject(here, 'boards') };
+  const order = orderOf(here);
+  const result = { ...here, boards, order };
+  const paths = new Set([...base.keys(), ...original.keys(), ...branch.keys()]);
+  const taken = new Set([...Object.keys(boards), ...Object.keys(ownObject(theirs, 'boards')), ...[...paths].flatMap(path => boardKey(path) ?? [])]);
+  const writes = new Map<string, Buffer>();
+  const changes: { path: string; decision: string }[] = [];
+  const conflicts: { path: string; reason: string; copy?: string }[] = [];
+  const block = (path: string, reason = 'Shared resource changed differently on both sides') => conflicts.push({ path, reason });
+  for (const path of paths) {
+    if (path === CANVAS_PATH) continue;
+    const key = boardKey(path);
+    const a = original.get(path), b = branch.get(path), start = base.get(path);
+    const entry = (value: JsonObject) => key ? entryOf(value, key) : undefined;
+    const changed = (bytes: Buffer | undefined, value: JsonObject) =>
+      !sameBytes(start, bytes) || !same(entry(before), entry(value));
+    const mine = changed(a, here), other = changed(b, theirs);
+    if (!mine && !other) continue;
+    const equal = sameBytes(a, b) && same(entry(here), entry(theirs));
+    const divergent = mine && other && !equal;
+    const both = !!a && !!b && divergent;
+    if (!key && divergent) {
+      changes.push({ path, decision: 'blocked' });
+      block(path);
+      continue;
+    }
+    const decision = equal ? 'same' : !b || !other ? 'keep' : both ? 'both' : 'apply';
+    changes.push({ path, decision });
+    // What the branch left alone stays as the original has it now, deleted included.
+    if (equal || !b || !other) continue;
+    if (!key) {
+      writes.set(path, b);
+      continue;
+    }
+    if (!both && own(entry(here), 'locked') === true) {
+      block(path, 'Unlock the original artboard first');
+      continue;
+    }
+    const item = entry(theirs);
+    if (!isObject(item)) {
+      block(path, 'Missing canvas entry');
+      continue;
+    }
+    if (both) {
+      const copy = copyKey(key, taken);
+      taken.add(copy.key);
+      const source = ownObject(boards, key);
+      const x = typeof source.x === 'number' ? source.x : 0;
+      const w = typeof source.w === 'number' ? source.w : 1280;
+      const title = ownText(item, 'title') || key.slice(0, -BOARD_END.length);
+      boards[copy.key] = withKeys(item, { x: x + w + COPY_GAP, y: source.y ?? item.y, title: title + copyMark(copy.n), locked: undefined });
+      order.splice(order.includes(key) ? order.indexOf(key) + 1 : order.length, 0, copy.key);
+      writes.set(boardPath(copy.key), b);
+      conflicts.push({ path, copy: boardPath(copy.key), reason: 'Keep both artboards' });
+    } else {
+      boards[key] = item;
+      if (!order.includes(key)) order.push(key);
+      if (!sameBytes(a, b)) writes.set(path, b);
+    }
+  }
+  // Other canvas fields are shared. Keep fields missing on the branch.
+  for (const [field, value] of Object.entries(theirs)) {
+    if (field === 'boards' || field === 'order' || same(value, own(before, field)) || same(value, own(here, field))) continue;
+    const path = CANVAS_PATH + '#' + field;
+    if (!same(own(before, field), own(here, field))) block(path);
+    else if (field === 'notes' && Object.entries(ownObject(here, field)).some(([id, note]) =>
+      own(note, 'locked') && !same(note, own(value, id)))) block(path, 'Unlock the original note first');
+    else {
+      Object.defineProperty(result, field, { value, enumerable: true, configurable: true });
+      changes.push({ path, decision: 'apply' });
+    }
+  }
+  if (!same(boards, ownObject(here, 'boards')) || !same(order, orderOf(here)) || changes.some(c => c.path.startsWith(CANVAS_PATH + '#'))) {
+    writes.set(CANVAS_PATH, Buffer.from(writeIndented(result)));
+  }
+  return { changes, conflicts, writes, blocked: conflicts.some(c => !c.copy) };
 }

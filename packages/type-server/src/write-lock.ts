@@ -50,6 +50,22 @@ function leave(file: string, madeFile: boolean): void {
   if (madeFile) fs.rmSync(file, { force: true });
 }
 
+/** Whether someone other than a write of this call chain holds the lock, and may still be writing. */
+export function lockHeldElsewhere(file: string): boolean {
+  return !inside.has(file) && fs.existsSync(file) && !abandoned(file);
+}
+
+/** Whether the process that made the lock has ended. A live one keeps it however long it takes. */
+export function lockWriterGone(file: string): boolean {
+  try {
+    const pid = Number.parseInt(fs.readFileSync(file, 'utf8'), 10);
+    if (Number.isSafeInteger(pid) && pid > 0) return pid !== process.pid && !isRunning(pid);
+    return Date.now() - fs.statSync(file).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return false;
+  }
+}
+
 /** Makes the lock file, naming this process. Answers null once made, or why not while another process has it. */
 function tryLockFile(file: string): NodeJS.ErrnoException | null {
   let fd: number;

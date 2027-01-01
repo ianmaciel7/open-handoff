@@ -3124,3 +3124,6 @@ its canvas size and calls `artifact.replyBoardSnapshot`. POST `_api/board-snapsh
 a single-use ticket bound to the artifact, viewer and connection for 20 seconds. The type server checks the
 8 MiB limit and PNG chunks. It keeps the usual local snapshot file or returns a data URL for hosted MCP to send
 as image content. Ordinary hosted snapshots still return temporary read-only page addresses.
+## Local Design branches
+
+Daemon `branches.ts` compares two authorized local projects with the copy’s `history/branch.json`. Its original ID, version and project hashes pin SHA-256 objects across history pruning. The merge revision covers both trees and the base. A successful merge records `mergedFrom` on the original and advances the comparison baseline to the copy’s current files. Hosted MCP refuses these actions.

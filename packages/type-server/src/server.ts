@@ -92,7 +92,7 @@ import { ArtifactStore, MAX_BATCH_FILES, PROJECT_DIR, sha256, writeAtomic } from
 import { TYPES, contentDirOf, historyTracksOf, isTypeName, type TypeName } from './types.ts';
 import { motionUploadNext, motionUploadProblem } from './motion.ts';
 import { ARM_RESCAN_MS, DbHost, threadRequestText, toHttpError } from './db-host.ts';
-import { HISTORY_AGENT, HistoryHost, personOf } from './history-host.ts';
+import { designTurn, HISTORY_AGENT, HistoryHost, personOf } from './history-host.ts';
 import { applyStore, isStoreAction, runStoreAction, storeTakes, type StoreTarget } from './store-sync.ts';
 import { isHistoryAction, keptVersion, runHistoryAction, writeVersionCopy, type HistoryTarget } from './history-agent.ts';
 import { BOARD_LIMIT, BoardSnapshots } from './board-snapshot.ts';
@@ -789,9 +789,12 @@ class OpenHandoff {
   readonly workspace: WorkspaceDirectory | undefined;
   title: string;
 
-  constructor(id: string, token: string, type: TypeName, root: string, title: string, workspace?: WorkspaceDirectory) {
+  private readonly localDesign: boolean;
+
+  constructor(id: string, token: string, type: TypeName, root: string, title: string, workspace?: WorkspaceDirectory, localDesign = false) {
     this.id = id;
     this.token = token;
+    this.localDesign = localDesign;
     this.type = type;
     this.root = root;
     this.title = title;
@@ -801,7 +804,7 @@ class OpenHandoff {
 
   /** Runs `task` after every earlier publish or scan. */
   run<T>(task: () => Promise<T>): Promise<T> {
-    const next = this.serial.then(task);
+    const next = this.serial.then(() => this.localDesign && !this.readOnly ? designTurn(this.root, task) : task());
     this.serial = next.catch(() => undefined);
     return next;
   }
@@ -1709,7 +1712,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     if (!artifact) {
       // The name the daemon gave, the same after a restart; one that was closed is not taken up again: its pages are to load anew.
       const named = !hosting && typeof request.page === 'string' && PAGE_NAME.test(request.page) && !closedNames.has(request.page) && !byToken.has(request.page);
-      artifact = new OpenHandoff(id, named ? request.page! : randomBytes(16).toString('hex'), type, root, title, workspace);
+      artifact = new OpenHandoff(id, named ? request.page! : randomBytes(16).toString('hex'), type, root, title, workspace, !hosting && type === 'design');
       // A Sheet keeps its own versions: its edit log. A doc keeps its own versions, per tab.
       if (TYPES[type].store === 'workbook') artifact.sheet = makeSheetStore(artifact);
       else if (TYPES[type].store === 'doc') artifact.doc = makeDocHost(artifact);

@@ -618,6 +618,10 @@ export class HostTools {
         return this.#move(args);
       case 'read':
         return this.#read(args);
+      case 'branch_create':
+      case 'branch_diff':
+      case 'branch_merge':
+        throw httpError('unsupported', 'Design branches are available only on the local computer.');
       case 'history':
         return this.#history(args);
       case 'restore':

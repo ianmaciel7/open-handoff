@@ -99,6 +99,23 @@ describe('workspace confinement: a daemon run with workspaceFoldersOnly', { skip
     await daemon?.drained();
   });
 
+  it('checks both local Design roots even when a branch points at an inaccessible original', async () => {
+    const original = await make('design', 'Design in workspace');
+    const foreign = await make('design', 'Other design', {}, { ...stranger, workspace: tempDir(), session: 'third' });
+    const create = { action: 'branch_create', url: original.url, name: 'Variant' };
+    assert.equal((await tool('Artifact', create, stranger)).error?.code, 'not_granted');
+    fs.mkdirSync(path.join(original.root, 'project'), { recursive: true });
+    fs.writeFileSync(path.join(original.root, 'project/canvas.json'), '{}');
+    const branch = await tool('Artifact', create);
+    assert.equal(branch.error, undefined);
+    const file = path.join(branch.root, 'history/branch.json');
+    const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...meta, originalId: idOf(foreign.url) }));
+    for (const action of ['branch_diff', 'branch_merge']) {
+      assert.equal((await tool('Artifact', { action, url: branch.url })).error?.code, 'not_granted');
+    }
+  });
+
   it('(a) refuses a folder outside the workspace and a session without one, and makes nothing', async () => {
     const attempt = (folder: string, who = caller) => tool('Artifact', { action: 'publish', type_url: 'open-handoff://type/note', title: 'Escape', folder, open: 'never' }, who);
     assert.equal((await attempt(path.join(outside, 'made'))).error?.code, 'not_granted');

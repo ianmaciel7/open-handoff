@@ -87,6 +87,7 @@ export interface StoredVersion {
   changes: Record<string, string | null>;
   /** A restore: the version it brought back. */
   restoredFrom?: number;
+  mergedFrom?: string;
   overwrote?: StoredOverwrite[];
   /** The name someone gave this version (never empty). */
   name?: string;
@@ -160,6 +161,7 @@ function parseIndex(raw: unknown): IndexFile {
       const changes: Record<string, string | null> = {};
       for (const [p, s] of Object.entries(v.changes)) if (s === null || (typeof s === 'string' && SHA.test(s))) changes[p] = s;
       const version: StoredVersion = { n: v.n, first: typeof v.first === 'string' ? v.first : v.at, at: v.at, author, changes };
+      if (typeof v.mergedFrom === 'string') version.mergedFrom = v.mergedFrom;
       if (typeof v.restoredFrom === 'number') version.restoredFrom = v.restoredFrom;
       if (typeof v.note === 'string' && v.note.trim() !== '') version.note = v.note;
       if (typeof v.name === 'string' && v.name.trim() !== '') version.name = v.name;
@@ -198,7 +200,7 @@ function parseIndex(raw: unknown): IndexFile {
   return index;
 }
 
-function writeAtomicSync(file: string, data: Buffer | string): void {
+export function writeAtomicSync(file: string, data: Buffer | string): void {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
@@ -360,6 +362,11 @@ export class History {
     return this.headState;
   }
 
+  nextNumber(): number {
+    this.sync();
+    return this.index.next;
+  }
+
   /** The kept versions, oldest first. */
   versions(): readonly StoredVersion[] {
     this.sync();
@@ -381,7 +388,7 @@ export class History {
     return (
       !!last &&
       last.author.kind !== 'system' &&
-      last.restoredFrom === undefined &&
+      last.restoredFrom === undefined && !last.mergedFrom &&
       !isKept(last) &&
       now.getTime() - Date.parse(last.at) < this.idleMs &&
       now.getTime() - Date.parse(last.first) < this.spanMs
@@ -466,7 +473,7 @@ export class History {
    * the head are left out; nothing left, no version (null). The rest join the
    * author's open version, or start a new one.
    */
-  record(changes: ReadonlyMap<string, Buffer | null>, who: HistoryAuthor, extra: { restoredFrom?: number } = {}, now = new Date()): StoredVersion | null {
+  record(changes: ReadonlyMap<string, Buffer | null>, who: HistoryAuthor, extra: { restoredFrom?: number; mergedFrom?: string } = {}, now = new Date()): StoredVersion | null {
     this.sync();
     const changed: Record<string, string | null> = {};
     const contents = new Map<string, Buffer | null>();
@@ -500,9 +507,9 @@ export class History {
       !!last &&
       who.kind !== 'system' &&
       sameAuthor(last.author, who) &&
-      last.restoredFrom === undefined &&
+      last.restoredFrom === undefined && !last.mergedFrom &&
       !isKept(last) &&
-      extra.restoredFrom === undefined &&
+      !extra.mergedFrom && extra.restoredFrom === undefined &&
       now.getTime() - Date.parse(last.at) < this.idleMs &&
       now.getTime() - Date.parse(last.first) < this.spanMs;
     let version: StoredVersion;
@@ -513,6 +520,7 @@ export class History {
       if (who.name) version.author = { ...who };
     } else {
       version = { n: this.index.next++, first: iso, at: iso, author: { ...who }, changes: changed };
+      if (extra.mergedFrom) version.mergedFrom = extra.mergedFrom;
       if (extra.restoredFrom !== undefined) version.restoredFrom = extra.restoredFrom;
       this.index.versions.push(version);
     }
@@ -534,8 +542,12 @@ export class History {
         this.index.notices.push({ id: randomBytes(6).toString('hex'), to, at: iso, path: o.path, n: version.n, author: { ...who }, lost: { sha: o.lost, n: o.n, author: o.author } });
       }
     }
-    this.prune(now);
+    const folded = this.prune(now);
     this.save();
+    // Garbage collection must never invalidate the previous index on a failed save.
+    if (folded) {
+      try { this.collect(); } catch { /* retry on the next prune */ }
+    }
     return version;
   }
 
@@ -590,7 +602,7 @@ export class History {
   }
 
   /** Past the limit versions go, those with a note last (see {@link removableIndex}); old notices go; unused contents are removed. */
-  private prune(now: Date): void {
+  private prune(now: Date): boolean {
     let folded = false;
     while (this.index.versions.length > this.maxVersions) {
       this.dropAt(this.removableIndex());
@@ -608,7 +620,7 @@ export class History {
         return count <= MAX_NOTICES;
       })
       .reverse();
-    if (folded) this.collect();
+    return folded;
   }
 
   /** Removes the contents that neither the base, a version nor a notice holds. */
@@ -616,6 +628,12 @@ export class History {
     const keep = new Set<string>(Object.values(this.index.base));
     for (const version of this.index.versions) for (const s of Object.values(version.changes)) if (s) keep.add(s);
     for (const notice of this.index.notices) if (notice.lost.sha) keep.add(notice.lost.sha);
+    try {
+      const branch = JSON.parse(readFileSync(this.files.resolve(join(this.dir, 'branch.json')), 'utf8'));
+      for (const sha of Object.values(branch.files)) if (typeof sha === 'string') keep.add(sha);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return;
+    }
     let names: string[];
     try {
       names = readdirSync(this.files.resolve(join(this.dir, OBJECTS)));

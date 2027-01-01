@@ -22,6 +22,9 @@
  * first and then writes, so a running server's watcher finds nothing new.
  */
 
+import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { LOCK_WAIT_MS, lockHeldElsewhere, takeWriteLock } from './write-lock.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -52,8 +55,53 @@ import {
 import { DB_DIR, DbStore } from '@openhandoff/server-sdk/db';
 import { readWhole } from '@openhandoff/protocol/workspace-files';
 import { HttpError, asInertFile, mimeOf, readJson, send, sendJson } from './http.ts';
-import { HISTORY_AGENT, HISTORY_SYSTEM, History, MAX_DIFF_BYTES, textOf, type HistoryOptions, type StoredVersion } from './history.ts';
-import { ArtifactStore, PROJECT_DIR, pagePathProblem, writeAtomic } from './store.ts';
+import { HISTORY_AGENT, HISTORY_SYSTEM, History, MAX_DIFF_BYTES, textOf, writeAtomicSync, type HistoryOptions, type StoredVersion } from './history.ts';
+import { ArtifactStore, PROJECT_DIR, pagePathProblem, sha256, writeAtomic } from './store.ts';
+
+/** Serialize local Design editor turns and offline history writes with branch commits. */
+export const DESIGN_WRITE_LOCK = '.design-write.lock';
+
+export async function designTurn<T>(root: string, task: () => Promise<T>): Promise<T> {
+  if (!existsSync(root)) return task();
+  const lock = join(root, DESIGN_WRITE_LOCK);
+  // Waits without blocking: a branch merge in this same process holds the lock across awaits.
+  for (const until = Date.now() + LOCK_WAIT_MS; lockHeldElsewhere(lock) && Date.now() < until;) await sleep(20);
+  const release = takeWriteLock(lock, () => new HttpError(409, 'conflict', 'Design is busy.'));
+  try {
+    recoverDesignMerge(root);
+    return await task();
+  } finally {
+    release();
+  }
+}
+
+/** What a branch merge is about to replace, kept while it writes so a process that dies in it can be undone. */
+export const DESIGN_MERGE_JOURNAL = 'history/merge.json';
+export interface DesignMergeJournal {
+  /** The version the merge records: once the history has it, the merge is whole. */
+  version: number;
+  files: { path: string; next: string; previous: string | null }[];
+}
+
+/** Undoes a merge that stopped half-way. Call it only while holding the Design's write lock. */
+export function recoverDesignMerge(root: string): void {
+  const journalFile = join(root, DESIGN_MERGE_JOURNAL);
+  if (!existsSync(journalFile)) return;
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as DesignMergeJournal;
+  if (new History(root).nextNumber() <= journal.version) {
+    for (const { path, next, previous } of journal.files) {
+      if (!path.startsWith(`${PROJECT_DIR}/`) || pagePathProblem(path) !== null) continue;
+      let file = root;
+      // Never through a link: the journal is a file in the folder.
+      const linked = path.split('/').some((part) => lstatSync(file = join(file, part), { throwIfNoEntry: false })?.isSymbolicLink());
+      // A file someone wrote since is theirs.
+      if (linked || !existsSync(file) || sha256(readFileSync(file)) !== next) continue;
+      if (previous === null) unlinkSync(file);
+      else writeAtomicSync(file, Buffer.from(previous, 'base64'));
+    }
+  }
+  rmSync(journalFile, { force: true });
+}
 
 /** Prefix of a db document's history path. */
 const DOC_PREFIX = `${DB_DIR}/`;
@@ -127,8 +175,8 @@ function readDoc(db: DbStore, path: string): JsonRecord | null {
  * Records whatever differs between the disk and the history's head: as the
  * system's first version when the history is empty, else as the agent's.
  */
-export async function catchUpHistory(history: History, root: string, documents: boolean, store?: ArtifactStore, tracks?: DocFilter): Promise<StoredVersion | null> {
-  const now = await currentContents(root, documents, store, tracks);
+export async function catchUpHistory(history: History, root: string, documents: boolean, store?: ArtifactStore, tracks?: DocFilter, snapshot?: ReadonlyMap<string, Buffer>): Promise<StoredVersion | null> {
+  const now = snapshot ?? await currentContents(root, documents, store, tracks);
   const changes = new Map<string, Buffer | null>();
   for (const [path, bytes] of now) changes.set(path, bytes);
   // A path the type no longer tracks (an older history may hold one) is left as it was, not deleted.
@@ -176,6 +224,7 @@ export function versionView(version: StoredVersion, files: HistoryVersion['files
     at: version.at,
     author: { ...version.author },
     files,
+    ...(version.mergedFrom ? { mergedFrom: version.mergedFrom } : {}),
     ...(version.restoredFrom !== undefined ? { restoredFrom: version.restoredFrom } : {}),
     ...(current ? { current: true as const } : {}),
     ...(version.overwrote?.length ? { overwrote: version.overwrote.map((o) => ({ path: o.path, n: o.n, author: { ...o.author } })) } : {}),

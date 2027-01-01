@@ -201,3 +201,17 @@ The child's `renderVals()` can override the template value, for example to show 
 6. **Generated media.** Your instructions start with what you can generate now. A picture only where the design needs one, a `draft` first; their own photos and logos get a picture slot instead. Each call spends the person's account.
 
 For full `.dc.html` syntax, layout, shader, and print references, read [artifact-types/design/SKILL.md](../../artifact-types/design/SKILL.md) and `artifact-types/design/reference/`.
+
+## Local Design branches
+
+Use the same JSON with the local MCP tool `Artifact` or as the argument to `open-handoff artifact`. Replace the URLs and revision with the returned values.
+
+```json
+{"action":"branch_create","url":"<original>","name":"Option B"}
+{"action":"branch_diff","url":"<copy>"}
+{"action":"branch_merge","url":"<copy>","revision":"<revision>"}
+```
+
+Edit the copy in the usual editor. Creation needs access to the original and permission to create. Compare with read access to both. Review `changes` and `conflicts` before merging with permission to edit the original. If either project changed, compare again. Resolve shared file conflicts and unlock affected boards before retrying a blocked merge.
+
+Each board includes its HTML and canvas entry. A one-sided edit carries over. Divergent edits put a second board beside the original. A deletion made on the branch is not carried over. A board deleted on the original stays deleted unless the branch changed it. Both artifacts keep their histories. Only local Designs can branch, and a branch cannot itself branch. Only `project/` is copied (500 files, 16 MiB each, 64 MiB total). Comments and uploads outside it stay behind.

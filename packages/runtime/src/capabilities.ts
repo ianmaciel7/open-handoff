@@ -854,6 +854,7 @@ export interface HistoryVersion {
   files: HistoryFileChange[];
   /** A restore: the version it brought back. */
   restoredFrom?: number;
+  mergedFrom?: string;
   /** The newest version: what the files hold now. */
   current?: true;
   /** Changes made moments before by someone else that this version undid, at least in part. */

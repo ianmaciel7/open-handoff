@@ -21,6 +21,9 @@ import { runTestCli } from './cli-helper.ts';
 const NOT_ON_SITE: Record<string, string> = {
   'Artifact adopt': 'takes over a folder on the computer',
   'Artifact import': 'the copy is made on the computer of the person who wants it',
+  'Artifact branch_create': 'local Design folders only',
+  'Artifact branch_diff': 'local Design folders only',
+  'Artifact branch_merge': 'local Design folders only',
   'Artifact sync': 'joins a computer copy with the site copy, so it starts on the computer',
 };
 
@@ -31,6 +34,7 @@ const ONE_SIDE_ARGS: Record<string, { only: 'computer' | 'site'; why: string }> 
   'Artifact base': { only: 'computer', why: 'templates are installed on the computer' },
   'Artifact have_instructions': { only: 'computer', why: 'the site keeps no record of the instructions it sent' },
   'Artifact source': { only: 'computer', why: 'import only' },
+  'Artifact revision': { only: 'computer', why: 'local Design branches only' },
   'Artifact answers': { only: 'computer', why: 'sync only' },
   'Artifact mode': { only: 'computer', why: 'sync only' },
 };

@@ -632,3 +632,4 @@ topics that apply there: `comments`, `changing`, `sharing` and `embedding`.
 ## Design snapshots
 
 For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/` alone. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block. The CLI accepts the same arguments through `open-handoff artifact '{"action":"call","url":"<artifact URL>","name":"snapshot","args":{"board":"Main.dc.html"}}'`.
+Local Design branches use the [Artifact actions](../docs/agent-guide.md#local-design-branches) through both CLI and MCP.

@@ -16,6 +16,9 @@
        "publish",
        "move",
        "read",
+       "branch_create",
+       "branch_diff",
+       "branch_merge",
        "history",
        "restore",
        "open",
@@ -82,7 +85,37 @@
       "description": "call: the arguments of name. Other actions: what is not listed here"
      }
     }
-   }
+   },
+   "annotations": {
+    "title": "Artifact",
+    "openWorldHint": false
+   },
+   "actions": {
+    "quickstart": "read",
+    "list": "read",
+    "read": "read",
+    "branch_create": "write",
+    "branch_diff": "read",
+    "branch_merge": "write",
+    "history": "read",
+    "restore": "write",
+    "publish": "write",
+    "move": "write",
+    "call": "write",
+    "import": "write",
+    "open": "ui",
+    "delete": "remove",
+    "adopt": "remove",
+    "share": "person",
+    "sync": "write",
+    "help": "read"
+   },
+   "remoteActions": [
+    "publish",
+    "open",
+    "call",
+    "share"
+   ]
   },
   {
    "name": "ArtifactData",
@@ -125,7 +158,32 @@
     "required": [
      "action"
     ]
-   }
+   },
+   "annotations": {
+    "title": "Artifact data",
+    "openWorldHint": false
+   },
+   "actions": {
+    "get": "read",
+    "list": "read",
+    "query": "read",
+    "set": "write",
+    "update": "write",
+    "str_replace": "write",
+    "batch": "write",
+    "delete": "write",
+    "help": "read"
+   },
+   "remoteActions": [
+    "get",
+    "list",
+    "query",
+    "set",
+    "update",
+    "str_replace",
+    "batch",
+    "delete"
+   ]
   },
   {
    "name": "ArtifactComments",
@@ -165,7 +223,26 @@
     "required": [
      "action"
     ]
-   }
+   },
+   "annotations": {
+    "title": "Artifact comments",
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "actions": {
+    "read": "read",
+    "wait": "read",
+    "reply": "write",
+    "resolve": "write",
+    "reopen": "write",
+    "help": "read"
+   },
+   "remoteActions": [
+    "read",
+    "reply",
+    "resolve",
+    "reopen"
+   ]
   }
  ]
 }

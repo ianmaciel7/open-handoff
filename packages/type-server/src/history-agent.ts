@@ -21,7 +21,7 @@ import type { HistoryAuthor, HistoryVersion } from '@openhandoff/runtime/capabil
 import { DB_DIR, DbStore } from '@openhandoff/server-sdk/db';
 import { HttpError } from './http.ts';
 import { History, textOf } from './history.ts';
-import { catchUpHistory, docBytes, isTrackedPath, restoreOnDisk, versionView, type DocFilter, type HistoryHost } from './history-host.ts';
+import { catchUpHistory, designTurn, docBytes, isTrackedPath, restoreOnDisk, versionView, type DocFilter, type HistoryHost } from './history-host.ts';
 import { ArtifactStore, PROJECT_DIR } from './store.ts';
 import { TYPES, historyTracksOf, type TypeName } from './types.ts';
 
@@ -78,7 +78,10 @@ function historyOf(target: HistoryTarget): History {
   return target.host?.history ?? new History(target.root);
 }
 
-const run = <T>(target: HistoryTarget, task: () => Promise<T>): Promise<T> => (target.run ? target.run(task) : task());
+function run<T>(target: HistoryTarget, task: () => Promise<T>): Promise<T> {
+  if (target.run) return target.run(task);
+  return target.type === 'design' ? designTurn(target.root, task) : task();
+}
 
 /** Records whatever changed on disk since the newest version (as the open artifact's host does when a page connects). */
 async function catchUp(target: HistoryTarget, history: History, tracks: DocFilter | undefined): Promise<void> {

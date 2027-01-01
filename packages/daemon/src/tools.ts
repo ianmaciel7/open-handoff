@@ -5,6 +5,9 @@
  * of whoever calls.
  */
 
+import { compareBranch, createBranch } from './branches.ts';
+import { releaseView } from './release-guard.ts';
+import { typeMismatch } from './type-packages.ts';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -1118,6 +1121,40 @@ export class Tools {
         return this.moveToFolder(args, caller);
       case 'read':
         return this.read(args, caller);
+      case 'branch_create':
+      case 'branch_diff':
+      case 'branch_merge': {
+        if (action === 'branch_create') this.allow(caller, 'create', 'Artifact branch_create');
+        if (action === 'branch_merge') this.allow(caller, 'modify', 'Artifact branch_merge');
+        const lookup = (url: unknown) => {
+          const record = this.o.store.require(url);
+          this.artifactFiles(record, caller);
+          const type = this.o.types.get(record.type, record.owner?.workspace ?? undefined);
+          if (record.remote || record.type !== 'design' || !type?.enabled || typeLocation(type).remote) {
+            throw new OpenHandoffError('unsupported', 'Branches require a local Design.');
+          }
+          const mismatch = typeMismatch(record, type);
+          if (mismatch) throw mismatch;
+          if (action !== 'branch_diff' && releaseView(record, type.version).read_only) throw new OpenHandoffError('newer_release', 'Design is read-only here.');
+          return record;
+        };
+        const record = lookup(args.url);
+        if (action !== 'branch_create') return compareBranch(record, lookup, action === 'branch_merge'
+          ? { revision: args.revision, author: caller.session ?? caller.harness ?? 'agent' } : undefined);
+        const title = typeof args.name === 'string' && args.name.trim();
+        if (!title || title.length > 200) throw new OpenHandoffError('invalid_argument', 'Give the branch a name of up to 200 characters.');
+        const placed = this.place(undefined, caller, title);
+        const workspace = this.workspaceDirectory(caller);
+        const version = await createBranch(record, placed.root);
+        const copy = this.o.store.create({
+          root: placed.root, title, type: record.type, typeSource: record.typeSource, typeRelease: record.typeRelease,
+          typeUid: record.typeUid, owner: this.o.harnesses().ownerFor(caller), project: this.projectFor(caller),
+          ...(workspace ? { workspaceDirectory: workspace.identity } : {}),
+        });
+        if (placed.ignore) this.keepOutOfGit(placed.ignore);
+        this.o.created?.(copy);
+        return { url: artifactUrl(copy.id), root: copy.root, view_url: this.o.viewUrl(copy.id), original: artifactUrl(record.id), version };
+      }
       case 'history':
         return this.history(args, caller);
       case 'restore':
@@ -2373,7 +2410,7 @@ export class Tools {
     // Everything is checked before anything is written.
     const plan: Array<{ clean: string; file: string; bytes: Buffer | null; edits?: FileEdit[] }> = entries.map(([rel, value]) => {
       const clean = checkedPath(rel);
-      if (/(^|\/)(\.artifact[^/]*|\.sharing\.json|_blobs)(\/|$)/.test(clean)) throw new OpenHandoffError('bad_path', `${rel} is the artifact's own bookkeeping.`);
+      if (/^history(\/|$)/i.test(clean) || /(^|\/)(\.artifact[^/]*|\.sharing\.json|_blobs)(\/|$)/.test(clean)) throw new OpenHandoffError('bad_path', `${rel} is the artifact's own bookkeeping.`);
       const requested = inside(record.root, clean);
       const file = directory?.resolve(requested, value !== null) ?? requested;
       if (value === null) return { clean, file, bytes: null };

@@ -13,6 +13,8 @@ description: >-
 
 # Design
 
+For a local branch use `Artifact {action: "branch_create", url, name}`. Edit the returned copy, review `branch_diff` on it and pass its `revision` to `branch_merge` on the copy. See [CLI](reference/cli.md#local-design-branches).
+
 **Write only under `<root>/project/`.** A canvas has one `canvas.json` index and one `.dc.html` per artboard.
 The editor (`open-handoff open`) renders changes live and saves edits to those same files.
 
