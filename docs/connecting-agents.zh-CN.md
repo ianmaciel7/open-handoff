@@ -698,7 +698,7 @@ HTTP 的 MCP）。它以批准它的那个人的身份、带着那个人的角�
 `snapshot`。没有用真实的 Agent 应用运行过；各个应用添加带 OAuth 的 MCP 服务器的方式不同（比如“自定义连接器”或
 `mcp add --transport http`），见应用自己的文档。
 
-要获取设计画板的 PNG，调用 `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`。只传相对于 `project/` 的画板路径。所有者或编辑者须已打开该设计。本机守护进程在 `image` 中返回文件路径。站点 MCP 要求调用者至少有编辑权限，返回图片内容块。
+要获取设计画板的 PNG，调用 `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`。传入相对于 `project/` 的画板路径。所有者或编辑者须已打开该设计。本机守护进程在 `image` 中返回文件路径。站点 MCP 要求调用者至少有编辑权限，返回图片内容块。在本机，可在 `args` 中加入 `inspect: ".card"`，测量该画板内首个匹配 CSS 选择器的可见元素及其后代。除了 PNG，还会返回 `element`，每行列出一个元素的位置、尺寸、颜色、字体、间距和 CSS 变量。选择器最多 500 个字符。没有可见匹配时，`element` 返回 `Nothing visible matches.`。
 
 未指定画板时，`Artifact {action: "call", name: "snapshot"}` 返回一个 5 分钟内有效的只读页面地址
 （`page_url`，1440×900），给能自己打开页面的客户端用。对幻灯片可以带 `args: {slide}`（第几页，从 1 数，或幻灯片 id），地址会直接打开到那一页。不论用户是什么角色，那里的页面都是只读的：在上面做什么都不会保存，没有人

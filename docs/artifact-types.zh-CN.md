@@ -28,6 +28,8 @@ Open Handoff 内置了 **9 种 Artifact 类型**。每种类型都包含一套�
 
 将 PowerPoint 或 PDF 文件拖入空白的 [Slides 演示文稿](types/slides.zh-CN.md) 即可导入。PowerPoint 版式可复用，PDF 的每页会转为图片。如果只保存了部分页面，点击 **导入剩余部分** 并重新选择原文件即可继续。可编辑的 PowerPoint 可保留分步动画的时序，离线 HTML 可播放自定义转场。
 
+所有者或编辑者打开设计后，本机 Design 的 `snapshot` 可传入 `{board: "Main.dc.html", inspect: ".card"}`，同时返回 PNG 和 `element` 中的元素测量值。 在本机，传入 `{board: "Main.dc.html", before: 3}` 可同时获取当前的 `image` 和历史版本 3 的 `before.image`，两者均为 PNG 路径。版本号取自 `history`。此操作不会还原设计。旧图使用当时的画板尺寸、源码和导入的画板，其他资源使用当前文件。`inspect` 只测量当前画板。
+
 Design 的 `check` 会在内联样式足以判断时，提示文字对比度不足、控件过小以及颜色与已安装设计系统不匹配的问题。
 
 Design 页面上的画板较多时，点击预览即可优先加载对应的画板。在「图层」里选中单个元素，可从「属性 → 导出」保存图片。选 PNG 可保留透明背景。要离线预览单张画板，从画板标题旁下载 HTML，解压后打开 `.dc.html` 文件。

@@ -178,12 +178,11 @@ that alone is no reason to refuse an artifact they asked for.
    `location: "workspace"` (in the project) or `"home"` (their Open Handoff folder), `folder` for an exact path
    they name, or `library_folder: "fld_…"` for a library folder they or your prompt named (a folder of the library
    page, not on disk; `list` with `scope: "folders"` gives the ids: never guess one).
-4. **Fill it.** The result carries the artifact's `url`, its `root` folder, its `view_url` and the type's
-   `instructions`. Follow them exactly: they say which files to write into `root` (with your own file tools, or, when
-   you have none, with `Artifact {action: "publish", url, files}`) and how to check them
-   (`Artifact {action: "call", url, name: "check"}`); fix what the check reports. When you can look at images,
-   `Artifact {action: "call", url, name: "snapshot"}` returns a screenshot's path. For a Design PNG use
-   `args: {board: "Main.dc.html"}` alone with an owner or editor page open. Never run the type's own
+4. **Fill it.** The result includes `url`, its `root` folder, its `view_url` and the type's
+   `instructions`. Follow them exactly to write files in `root` (use your file tools or, if unavailable, `Artifact {action: "publish", url, files}`) and check them
+   (`Artifact {action: "call", url, name: "check"}`); fix reported issues.
+   `Artifact {action: "call", url, name: "snapshot"}` returns a PNG path. Design needs
+   `args: {board: "Main.dc.html"}` and an open owner/editor page. Locally `inspect: ".card"` measures `element`, `before: n` adds `before.image` from history version n. Never run the type's
    `scripts/cli.mjs open | serve | share | wait`: the daemon serves the page. For pictures, speech, transcripts,
    music, sound effects and video the instructions start with what makes each now and how to call it (`media` with
    `kind` needs `modify`, even for transcription; a video answers as a task). A file you made with a tool of your own

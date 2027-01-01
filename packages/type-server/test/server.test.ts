@@ -650,6 +650,11 @@ describe('type server', () => {
     });
     const board = 'Main.dc.html';
     assert.equal((await call({ board, at: 1 })).status, 400);
+    assert.equal((await call({ inspect: '.card' })).status, 400);
+    for (const inspect of [' ', 42, 'x'.repeat(501)]) {
+      assert.equal((await call({ board, inspect })).status, 400);
+    }
+    assert.equal((await call({ board, inspect: '.card', width: 400 })).status, 400);
     assert.equal((await call({ board: '../Main.dc.html' })).status, 400);
     const stream = await fetch(new URL('_api/events?client=camera', page));
     const reader = stream.body!.getReader();
@@ -668,6 +673,54 @@ describe('type server', () => {
       assert.equal((await post('camera', png)).status, 403);
       const shot = await (await result).json() as { image: string };
       assert.deepEqual(await readFile(shot.image), png);
+    } finally {
+      await reader.cancel();
+    }
+  });
+
+  it('compares a saved Design board with the live one without restoring it', async () => {
+    const folder = join(dir, 'Comparison');
+    const board = 'Main.dc.html';
+    const file = join(folder, 'project', board);
+    await mkdir(join(folder, 'project'), { recursive: true });
+    await writeFile(join(folder, 'project', 'canvas.json'), JSON.stringify({ v: 3, boards: { [board]: { x: 0, y: 0, w: 200, h: 100 } } }));
+    await writeFile(file, '<x-dc>before</x-dc>');
+    const history = new History(folder);
+    const before = (await catchUpHistory(history, folder, false))!.n;
+    await writeFile(file, '<x-dc>after</x-dc>');
+    await catchUpHistory(history, folder, false);
+    const url = (await server.open({ root: folder, type: 'design', title: 'Comparison' })).url;
+    const call = (args: object) => fetch(new URL('/__open-handoff/actions/snapshot', url), {
+      method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ root: folder, args }),
+    });
+    for (const invalid of [0, -1, 1.5, '1', null]) assert.equal((await call({ board, before: invalid })).status, 400);
+    assert.equal((await call({ before })).status, 400);
+    assert.equal((await call({ board, before: 9999 })).status, 404);
+    assert.equal((await call({ board: 'Missing.dc.html', before })).status, 404);
+    const stream = await fetch(new URL('_api/events?client=compare', url));
+    const reader = stream.body!.getReader();
+    try {
+      const versions = history.versions().map(v => v.n);
+      const result = call({ board, before });
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+      for (const version of [before, undefined]) {
+        const { data } = await nextEvent(reader, name => name === 'boardSnapshot');
+        const ask = data as { board: string; ticket: string; version?: number };
+        assert.equal(ask.board, board);
+        assert.equal(ask.version, version);
+        const post = (body: Buffer) => fetch(new URL(`_api/board-snapshot?client=compare&ticket=${ask.ticket}`, url), {
+          method: 'POST', body: new Uint8Array(body), headers: { origin: new URL(url).origin },
+        });
+        if (version) assert.equal((await post(png)).status, 400);
+        assert.equal((await post(version ? Buffer.concat([Buffer.from(version + '\n'), png]) : png)).status, 200);
+        assert.equal(await readFile(file, 'utf8'), '<x-dc>after</x-dc>');
+      }
+      const shot = await (await result).json() as { image: string; before: { version: number; image: string } };
+      assert.equal(shot.before.version, before);
+      assert.notEqual(shot.before.image, shot.image);
+      for (const path of [shot.before.image, shot.image]) assert.deepEqual(await readFile(path), png);
+      assert.deepEqual(history.versions().map(v => v.n), versions);
     } finally {
       await reader.cancel();
     }

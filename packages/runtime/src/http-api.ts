@@ -530,7 +530,7 @@ export interface ServerEvents {
   /** A write to a doc, its tabs or its dropdown lists (types with `store: "doc"`). */
   doc: DocFrame;
   /** Private to the selected Design editor stream. */
-  boardSnapshot: { board: string; ticket: string };
+  boardSnapshot: { board: string; ticket: string; inspect?: string; version?: number };
   /** `SessionResponse.outsiders` changed (the owner's pages only). */
   outsiders: boolean;
 }

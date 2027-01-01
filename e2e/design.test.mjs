@@ -18,6 +18,8 @@ import { cli } from './lib/cli.mjs';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { captureRecipe, areaScript } from '../packages/library-page/src/library/capture.ts';
+import { History } from '../packages/type-server/src/history.ts';
+import { catchUpHistory } from '../packages/type-server/src/history-host.ts';
 import { createTypeServer } from '../packages/type-server/src/server.ts';
 import { blockFont } from './lib/font.mjs';
 import { readZip } from '../packages/server-sdk/src/zip.ts';
@@ -12797,4 +12799,47 @@ if (PART.index === 1) describe('design canvas embedded', { skip: skipFor('design
       assert.ok(await until(outlined, 5000), 'the outline did not come back');
     });
   });
+});
+
+if (PART.index === 1) it('Design snapshot measures inside the requested board', { ...T, skip: skipFor('design') || chromeSkip() }, async () => {
+  const root = tmpDir('design-inspect');
+  phoneCanvas(root);
+  const file = path.join(root, 'project/canvas.json');
+  const current = fs.readFileSync(file, 'utf8');
+  const previous = JSON.parse(current);
+  previous.boards['Phone.dc.html'].w = 320;
+  fs.writeFileSync(file, JSON.stringify(previous));
+  const history = new History(root);
+  const before = (await catchUpHistory(history, root, false)).n;
+  fs.writeFileSync(file, current);
+  await catchUpHistory(history, root, false);
+  const server = createTypeServer({ assetsDir: path.join(typePath('design'), 'scripts'), idleMs: 0, secret: 'test-owner' });
+  const browser = await launch();
+  try {
+    await server.listen();
+    const { url } = await server.open({ root, type: 'design' });
+    await browser.load(new URL('index.html', url).href, { ready: `!!document.querySelector('[data-board-title="Phone.dc.html"]')` });
+    const snapshot = async (inspect, version) => {
+      const response = await fetch(new URL('/__open-handoff/actions/snapshot', url), {
+        method: 'POST', headers: { authorization: 'Bearer test-owner', 'content-type': 'application/json' },
+        body: JSON.stringify({ root, args: { board: 'Phone.dc.html', inspect, before: version } }),
+      });
+      const shot = await response.json();
+      assert.equal(response.status, 200, JSON.stringify(shot));
+      return shot;
+    };
+    const shot = await snapshot('div:has(> h1)', before);
+    assert.equal(shot.before.version, before);
+    assert.equal(fs.readFileSync(shot.before.image).readUInt32BE(16), 320);
+    assert.equal(fs.readFileSync(shot.image).readUInt32BE(16), 390);
+    assert.equal(fs.readFileSync(file, 'utf8'), current);
+    assert.match(shot.element, /880x560.*padding 64px/);
+    assert.match(shot.element, /56px rgb\(102, 102, 102\).*Checkout.*font .*Georgia/);
+    assert.doesNotMatch(shot.element, /Smoke canvas/);
+    assert.equal(fs.statSync(shot.image).size, shot.bytes);
+    assert.equal((await snapshot('#missing')).element, 'Nothing visible matches.');
+  } finally {
+    await browser.close();
+    await server.stop();
+  }
 });

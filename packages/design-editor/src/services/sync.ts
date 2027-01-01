@@ -137,8 +137,8 @@ export async function loadProject(loaded?: () => void): Promise<void> {
   stopSnapshots?.();
   if (canEdit && artifact.replyBoardSnapshot) {
     const reply = artifact.replyBoardSnapshot;
-    stopSnapshots = artifact.onBoardSnapshot?.(({ board, ticket }) => {
-      void import('./export.ts').then(module => module.boardSnapshot(board)).then(png => reply(ticket, png)).catch(() => {
+    stopSnapshots = artifact.onBoardSnapshot?.(({ board, ticket, inspect, version }) => {
+      void import('./export.ts').then(module => module.boardSnapshot(board, inspect, version)).then(png => reply(ticket, png)).catch(() => {
         // Failed captures expire on the server. Never substitute another board.
       });
     });

@@ -149,7 +149,7 @@ open-handoff import https://claude.ai/artifact/<id> --folder ./landing   # 放�
 
 ## Agent 怎么用
 
-要获取设计画板的 PNG，调用 `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`。只传相对于 `project/` 的画板路径。所有者或编辑者须已打开该设计。本机守护进程在 `image` 中返回文件路径。站点 MCP 要求调用者至少有编辑权限，返回图片内容块。
+要获取设计画板的 PNG，调用 `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`。传入相对于 `project/` 的画板路径。所有者或编辑者须已打开该设计。本机守护进程在 `image` 中返回文件路径。站点 MCP 要求调用者至少有编辑权限，返回图片内容块。在本机，可在 `args` 中加入 `inspect: ".card"`，测量该画板内首个匹配 CSS 选择器的可见元素及其后代。除了 PNG，还会返回 `element`，每行列出一个元素的位置、尺寸、颜色、字体、间距和 CSS 变量。选择器最多 500 个字符。没有可见匹配时，`element` 返回 `Nothing visible matches.`。 在本机，传入 `{board: "Main.dc.html", before: 3}` 可同时获取当前的 `image` 和历史版本 3 的 `before.image`，两者均为 PNG 路径。版本号取自 `history`。此操作不会还原设计。旧图使用当时的画板尺寸、源码和导入的画板，其他资源使用当前文件。`inspect` 只测量当前画板。
 
 - **类型 ID**：`design`（`type_url: "open-handoff://type/design"`）
 - **存储结构**：项目文件位于 `<root>/project/`：

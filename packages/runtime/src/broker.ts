@@ -339,7 +339,7 @@ export function createShellProvider(options: ShellProviderOptions = {}): Capabil
           id: String(config.id ?? ''),
           title: () => c('title'),
           ...(config.boardSnapshot === true ? {
-            onBoardSnapshot: (listener: (request: { board: string; ticket: string }) => void) => listen('artifact', BROKERED_EVENTS.artifact.onBoardSnapshot, listener),
+            onBoardSnapshot: (listener: (request: { board: string; ticket: string; inspect?: string; version?: number }) => void) => listen('artifact', BROKERED_EVENTS.artifact.onBoardSnapshot, listener),
             replyBoardSnapshot: (ticket: string, png: Blob) => c<void>('replyBoardSnapshot', [ticket, png]),
           } : {}),
           list: () => c('list'),

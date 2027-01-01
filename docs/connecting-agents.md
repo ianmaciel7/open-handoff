@@ -804,7 +804,7 @@ Run here with curl as the client: registration, consent, token, `initialize` (se
 list, `list` and `snapshot`. Not run with a real agent app; how to add an MCP server with OAuth differs per app (for
 example a "custom connector" or `mcp add --transport http`), see the app's documentation.
 
-For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/` alone. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block.
+For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/`. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block. Locally, add `inspect: ".card"` to `args` to measure the first visible CSS match and its descendants inside that board. Alongside the PNG, `element` lists boxes, colors, fonts, spacing and CSS tokens, one line per element. A selector can have up to 500 characters. If nothing matches, `element` says `Nothing visible matches.`
 
 Without a board, `Artifact {action: "call", name: "snapshot"}` answers
 with a read-only page address valid for 5 minutes (`page_url`, 1440×900) for a client that can open pages itself.

@@ -20,11 +20,12 @@
  * it lists come from `lib/export-formats.ts`.
  */
 
+import { elementOutline } from '../../../server-sdk/src/frame/client/element-outline.ts';
 import { exportVisibility, type DrawingGate } from '../lib/export-visibility.ts';
 import { finishAnimations } from '../lib/reduced-motion.ts';
 import { uiFormat, uiText } from '../i18n/locale.ts';
 import { SUPPORT_SCRIPT_TAG, supportScriptTag, escapeAttribute, escapeText, type BoardBoot } from '@openhandoff/dc';
-import { boardsOnPage, pageOf, serializeCanvas, type BoardEntry } from '@openhandoff/design-core';
+import { normalizeCanvas, boardsOnPage, pageOf, serializeCanvas, type BoardEntry } from '@openhandoff/design-core';
 import { announce, assertMayExport, handOverExport, saveExport, saveFile, saveRefusal, type SavedFile, type SaveRefusal } from '@openhandoff/editor-kit';
 import { beginExport, exportBusy, exportSignal, finishExport, progress, reading, writing } from '../state/export-progress.ts';
 import { toast } from '@openhandoff/ui';
@@ -96,8 +97,8 @@ const BOOT_TIMEOUT = 15000;
  * `capture` on its document once it settled. `fullLength` unfolds the page
  * (see {@link unfoldPage}) and grows the frame to its full height first.
  */
-async function withBoard<T>(path: string, size: { width: number; height: number; fullLength?: boolean }, capture: (doc: Document, width: number, height: number) => Promise<T>, gate?: DrawingGate): Promise<T> {
-  const source = useDocument.getState().boards[path]?.source;
+async function withBoard<T>(path: string, size: { width: number; height: number; fullLength?: boolean }, capture: (doc: Document, width: number, height: number) => Promise<T>, gate?: DrawingGate, saved?: Pick<BoardBoot, 'source' | 'load'>): Promise<T> {
+  const source = saved ? saved.source : useDocument.getState().boards[path]?.source;
   if (source == null) throw new Error(uiText('The artboard has not loaded.'));
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
@@ -116,8 +117,8 @@ async function withBoard<T>(path: string, size: { width: number; height: number;
         path,
         source,
         mode: 'play',
-        props: useView.getState().overrides[path] ?? {},
-        load: async (target) => useDocument.getState().boards[target]?.source ?? session().artifact.readText(artifactPath(target)),
+        props: saved ? {} : useView.getState().overrides[path] ?? {},
+        load: saved?.load ?? (async (target) => useDocument.getState().boards[target]?.source ?? session().artifact.readText(artifactPath(target))),
         report: (event) => {
           if (event.type !== 'booted') return;
           clearTimeout(timer);
@@ -440,12 +441,32 @@ export function exportElement(format: ElementFormat, scale: number): Promise<Exp
 }
 
 /** Render the requested board without starting a download or changing the selection. */
-export async function boardSnapshot(board: string): Promise<Blob> {
+export async function boardSnapshot(board: string, inspect?: string, version?: number): Promise<Blob> {
   const path = board.replace(/^project\//, '');
+  if (version !== undefined) {
+    // Loaded here: the history controller pulls in the editor's UI, which the export tests do not run.
+    const history = (await import('./history.ts')).historyCapability();
+    if (!history) throw new Error('History unavailable');
+    const load = (target: string) => history.read(version, artifactPath(target));
+    const { boards } = normalizeCanvas(JSON.parse(await load('canvas.json')));
+    if (!Object.hasOwn(boards, path)) throw new Error('Unknown saved artboard');
+    const { w, h } = boards[path]!;
+    const png = await withBoard(path, { width: w, height: h },
+      (doc, width, height) => pageImage(doc, width, height, { scale: 1 }),
+      undefined, { source: await load(path), load });
+    return new Blob([version + '\n', png]);
+  }
   const boards = useDocument.getState().canvas.boards;
   if (!Object.hasOwn(boards, path)) throw new Error('Unknown artboard');
   const { w, h } = entryOf(path);
-  return withBoard(path, { width: w, height: h }, (doc, width, height) => pageImage(doc, width, height, { scale: 1 }));
+  return withBoard(path, { width: w, height: h }, async (doc, width, height) => {
+    const element = inspect && elementOutline(doc).inspect(inspect);
+    const png = await pageImage(doc, width, height, { scale: 1 });
+    if (!element) return png;
+    // Inspection replies prefix the PNG with a big-endian uint16 length and UTF-8 outline.
+    const text = new TextEncoder().encode(element);
+    return new Blob([new Uint8Array([text.length >> 8, text.length]), text, png]);
+  });
 }
 
 /** The artboard as a PNG at its own size (`scale` 1 or 2), or at `width` wide and full length. */

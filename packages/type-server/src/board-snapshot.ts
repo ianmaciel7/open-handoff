@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { visible } from '@openhandoff/server-sdk/snapshot';
 import { crc32 } from 'node:zlib';
 import type { Viewer } from '@openhandoff/runtime/capabilities';
 import { canEdit } from '@openhandoff/runtime/capabilities';
@@ -9,9 +10,11 @@ export const BOARD_LIMIT = 8 * 1024 * 1024;
 const MAX_SIDE = 16_384;
 const MAX_PENDING_PER_ARTIFACT = 4;
 
+interface BoardShot { png: Buffer; element?: string }
+
 interface Page {
   viewer: Viewer;
-  send(name: 'boardSnapshot', payload: { board: string; ticket: string }): void;
+  send(name: 'boardSnapshot', payload: { board: string; ticket: string; inspect?: string; version?: number }): void;
 }
 interface Room {
   clients: ReadonlyMap<string, Page>;
@@ -37,12 +40,12 @@ function validPng(bytes: Buffer): boolean {
 
 /** Tickets are private to one connection. A reconnect with the same client id cannot inherit one. */
 export class BoardSnapshots {
-  private pending = new Map<string, { room: Room; page: Page; client: string; until: number; finish(bytes: Buffer): void }>();
+  private pending = new Map<string, { room: Room; page: Page; client: string; until: number; inspect?: string; version?: number; finish(bytes: BoardShot): void }>();
 
   readonly timeout: number;
   constructor(timeout = 20_000) { this.timeout = timeout; }
 
-  request(room: Room | undefined, board: string): Promise<Buffer> {
+  request(room: Room | undefined, board: string, inspect?: string, version?: number): Promise<BoardShot> {
     const target = room && [...room.clients].find(([, page]) => canEdit(page.viewer.role));
     if (!room || !target) throw new HttpError(409, 'unavailable', 'No owner or editor page is open. Open this design as owner or editor and retry snapshot.');
     if (this.pending.size >= 32) throw new HttpError(429, 'busy', 'Too many pending board snapshots.');
@@ -52,10 +55,10 @@ export class BoardSnapshots {
     const [client, page] = target;
     const ticket = randomBytes(24).toString('hex');
     let timer: ReturnType<typeof setTimeout>;
-    return new Promise<Buffer>((resolve, reject) => {
+    return new Promise<BoardShot>((resolve, reject) => {
       timer = setTimeout(() => reject(new HttpError(504, 'timeout', 'The open editor did not return a PNG. Check the board path and reload the design.')), this.timeout);
-      this.pending.set(ticket, { room, client, page, until: Date.now() + this.timeout, finish: resolve });
-      page.send('boardSnapshot', { board, ticket });
+      this.pending.set(ticket, { room, client, page, inspect, version, until: Date.now() + this.timeout, finish: resolve });
+      page.send('boardSnapshot', { board, ticket, ...(inspect ? { inspect } : {}), ...(version ? { version } : {}) });
     }).finally(() => {
       clearTimeout(timer);
       this.pending.delete(ticket);
@@ -75,8 +78,21 @@ export class BoardSnapshots {
         !canEdit(who.role) || !canEdit(ask.page.viewer.role)) {
       throw new HttpError(403, 'forbidden', 'No pending snapshot for this page.');
     }
+    let element: string | undefined;
+    // Older editors ignore version and would silently send the current board twice.
+    if (ask.version !== undefined) {
+      const prefix = Buffer.from(ask.version + '\n');
+      if (!bytes.subarray(0, prefix.length).equals(prefix)) throw new HttpError(400, 'invalid', 'Expected a versioned board snapshot.');
+      bytes = bytes.subarray(prefix.length);
+    }
+    if (ask.inspect) {
+      const size = bytes.length >= 2 ? bytes.readUInt16BE() : 0;
+      element = bytes.toString('utf8', 2, 2 + size);
+      if (!element || element.length > 9000) throw new HttpError(400, 'invalid', 'Expected an element outline.');
+      bytes = bytes.subarray(2 + size);
+    }
     if (!validPng(bytes)) throw new HttpError(400, 'invalid', 'Expected a PNG within the board snapshot limit.');
     this.pending.delete(ticket);
-    ask.finish(bytes);
+    ask.finish({ png: bytes, ...(element ? { element: visible(element) } : {}) });
   }
 }

@@ -1,6 +1,6 @@
 # Reviewing a new canvas from its files
 
-For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/` alone. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block.
+For a Design PNG, call `Artifact {action: "call", url, name: "snapshot", args: {board: "Main.dc.html"}}`. Use the artboard path under `project/`. An owner or editor must have the design open. The local daemon returns a file path in `image`. Hosted MCP requires editor access or higher and returns an image block. Locally, add `inspect: ".card"` to `args` to measure the first visible CSS match and its descendants inside that board. Alongside the PNG, `element` lists boxes, colors, fonts, spacing and CSS tokens, one line per element. A selector can have up to 500 characters. If nothing matches, `element` says `Nothing visible matches.` Locally, pass `{board: "Main.dc.html", before: 3}` to get both PNG paths, current `image` and `before.image` from version 3. Use a version number from `history`. This reads saved dimensions, source and imported boards without restoring the design. Other assets use current files. `inspect` measures the current board only.
 
 `check` flags low contrast, targets under 44px and colors outside installed palettes in simple inline styles. Inspect styled and dynamic content separately.
 
